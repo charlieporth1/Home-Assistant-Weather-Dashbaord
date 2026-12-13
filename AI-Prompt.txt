@@ -1,0 +1,21 @@
+Can you make a custom dashboard for home assistant?
+Make it in this dir.
+I also want you to write a README.md and a AI-Changelog.md in this dir
+you should deploy on the server to test
+Prompt me for the server's creds if you don't have them
+the server is accable via tailscale
+I want this dashboard to connect and display all of my currently installed weather plugins, cards and home assistant items
+
+
+
+# Secondary
+
+fix the tab freezing issue.
+
+pubish git resullts and comments  
+
+Can you create a Plugins.md file with a supported plugin list
+
+## 
+# agy   --dangerously-skip-permissions
+claude --resume f4752d48-2501-4b31-bc1e-0ae32efdcbf7

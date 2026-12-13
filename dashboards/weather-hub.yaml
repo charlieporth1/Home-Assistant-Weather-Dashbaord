@@ -1,0 +1,941 @@
+# Weather Hub: one dashboard for every weather integration and card on this Home Assistant.
+#
+# How it stays light (see README, "Why the tab should not freeze"):
+#   * Third-party cards sit inside custom:weather-hub-lazy, which creates them only when they
+#     scroll into view and passes them new data every few seconds instead of on every change.
+#   * `heavy: true` cards (maps, animations) are removed again when they leave the screen.
+#   * The maps and animations are spread over several views.
+title: Weather Hub
+views:
+  # ------------------------------------------------------------------ Overview
+  - title: Overview
+    path: overview
+    icon: mdi:weather-partly-cloudy
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:weather-hub-card
+            mode: hero
+            grid_options: {columns: full}
+            locations:
+              - name: Home
+                entity: weather.home_2
+                alerts:
+                  - sensor.nws_alerts_alerts
+                  - sensor.weatheralerts_home_county
+                stats:
+                  - {label: Feels like, attr: apparent_temperature, digits: 0}
+                  - {label: Humidity, attr: humidity, digits: 0}
+                  - {label: Wind, attr: wind_speed, digits: 0}
+                  - {label: Gusts, attr: wind_gust_speed, digits: 0}
+                  - {label: Rain chance, entity: sensor.home_precipitation_probability, digits: 0}
+                  - {label: Storm chance, entity: sensor.home_thunderstorm_probability, digits: 0}
+                  - {label: UV index, entity: sensor.openuv_current_uv_index, digits: 1}
+                  - {label: US AQI, entity: sensor.home_aqi_us_aqi, digits: 0}
+              - name: Second home
+                entity: weather.second_home
+                alerts:
+                  - sensor.nws_alerts_second_home_alerts
+                  - sensor.weatheralerts_second_home_county
+                stats:
+                  - {label: Feels like, entity: sensor.second_home_apparent_temperature, digits: 0}
+                  - {label: Humidity, entity: sensor.second_home_humidity, digits: 0}
+                  - {label: Wind, attr: wind_speed, digits: 0}
+                  - {label: Cloud cover, entity: sensor.second_home_cloud_coverage, digits: 0}
+                  - {label: Precipitation, entity: sensor.second_home_precipitation_intensity, digits: 2}
+                  - {label: US AQI, entity: sensor.second_home_aqi_us_aqi, digits: 0}
+          - type: custom:weather-hub-lazy
+            min_height: 70
+            grid_options: {columns: full}
+            card:
+              type: custom:alert-ticker-card
+              cycle_interval: 7
+              show_when_clear: true
+              clear_message: None of the watched conditions is active. See Alerts for feed status.
+              clear_theme: info
+              alerts:
+                - {entity: sensor.nws_alerts_alerts, operator: ">", state: "0", message: "Home: {state} NWS alert(s) active", theme: warning, priority: 1}
+                - {entity: sensor.nws_alerts_second_home_alerts, operator: ">", state: "0", message: "Second home: {state} NWS alert(s) active", theme: warning, priority: 1}
+                - {entity: sensor.home_thunderstorm_probability, operator: ">=", state: "40", message: "Thunderstorm chance {state}%", theme: storm, priority: 2}
+                - {entity: sensor.home_wind_gust_speed_2, operator: ">=", state: "35", message: "Wind gusts {state} mph", theme: wind, priority: 2}
+                - {entity: sensor.home_aqi_us_aqi, operator: ">", state: "100", message: "Air quality index {state}", theme: caution, priority: 2}
+                - {entity: binary_sensor.openuv_protection_window, state: "on", message: "UV protection window is open", theme: caution, priority: 3}
+                - {entity: binary_sensor.aurora_visibility_visibility_alert, state: "on", message: "Aurora may be visible tonight", theme: info, priority: 3}
+                - {entity: binary_sensor.home_airport_ground_stop, state: "on", message: "Home airport: ground stop", theme: caution, priority: 3}
+      - type: grid
+        column_span: 2
+        cards:
+          - {type: heading, heading: Next 24 hours, icon: mdi:clock-outline}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card: {type: custom:hourly-weather, entity: weather.home_airport, name: Home (NWS), num_segments: "24"}
+          - type: weather-forecast
+            entity: weather.home_2
+            name: Home (Google)
+            forecast_type: daily
+            forecast_slots: 7
+            grid_options: {columns: full}
+          - type: weather-forecast
+            entity: weather.second_home
+            name: Second home (Google)
+            forecast_type: daily
+            forecast_slots: 7
+            grid_options: {columns: full}
+      - type: grid
+        column_span: 2
+        cards:
+          - {type: heading, heading: Radar, icon: mdi:radar}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 30
+            min_height: 620
+            grid_options: {columns: full}
+            card:
+              type: custom:weather-radar-card
+              map_style: Auto
+              zoom_level: 7
+              height: 620px
+              static_map: true
+              frame_count: 10
+              show_scale: true
+              show_playback: true
+              show_marker: true
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:weather-hub-card
+            mode: compare
+            title: "Home now: every source side by side"
+            icon: mdi:compare-horizontal
+            grid_options: {columns: full}
+            sources:
+              - {name: Google Weather, weather: weather.home_2, sensors: {cloud_cover: sensor.home_cloud_coverage, uv_index: sensor.home_uv_index_2, visibility: sensor.home_visibility}}
+              - {name: NWS (home airport), weather: weather.home_airport, sensors: {dew_point: sensor.home_airport_dew_point, wind_gust: sensor.home_airport_wind_gust, pressure: sensor.home_airport_barometric_pressure}}
+              - {name: OpenWeatherMap, weather: weather.openweathermap, sensors: {dew_point: sensor.openweathermap_dew_point, cloud_cover: sensor.openweathermap_cloud_coverage, uv_index: sensor.openweathermap_uv_index, rain: sensor.openweathermap_rain}}
+              - name: Station 2
+                sensors: {temperature: sensor.station_2_temperature, feels_like: sensor.station_2_feels_like, dew_point: sensor.station_2_dew_point, humidity: sensor.station_2_humidity, pressure: sensor.station_2_relative_pressure, wind_speed: sensor.station_2_wind_speed, wind_gust: sensor.station_2_wind_gust, uv_index: sensor.station_2_uv_index, rain: sensor.station_2_hourly_rain, rain_today: sensor.station_2_daily_rain}
+
+  # ----------------------------------------------------------------- Forecasts
+  - title: Forecasts
+    path: forecasts
+    icon: mdi:calendar-week
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: NWS, icon: mdi:chart-line}
+          - type: custom:weather-hub-lazy
+            min_height: 340
+            grid_options: {columns: full}
+            card:
+              type: custom:weather-chart-card
+              entity: weather.home_airport
+              title: Home (NWS, hourly)
+              animated_icons: false
+              icon_style: style1
+              icons_size: 25
+              forecast: {type: hourly, number_of_forecasts: "8", style: style2, precipitation_type: rainfall, condition_icons: true, show_wind_forecast: true}
+              units: {speed: mph, pressure: inHg}
+          - type: custom:weather-hub-lazy
+            min_height: 340
+            grid_options: {columns: full}
+            card:
+              type: custom:weather-chart-card
+              entity: weather.second_home_airport
+              title: Second home (NWS, hourly)
+              animated_icons: false
+              icon_style: style1
+              icons_size: 25
+              forecast: {type: hourly, number_of_forecasts: "8", style: style2, precipitation_type: rainfall, condition_icons: true, show_wind_forecast: true}
+              units: {speed: mph, pressure: inHg}
+      - type: grid
+        cards:
+          - {type: heading, heading: Google Weather, icon: mdi:google}
+          - type: custom:weather-hub-lazy
+            min_height: 260
+            grid_options: {columns: full}
+            card:
+              type: custom:weather-forecast-card
+              entity: weather.home_2
+              name: Home
+              show_current: true
+              show_forecast: true
+              forecast: {daily_slots: 7, hourly_slots: 24}
+          - type: custom:weather-hub-lazy
+            min_height: 260
+            grid_options: {columns: full}
+            card:
+              type: custom:weather-forecast-card
+              entity: weather.second_home
+              name: Second home
+              show_current: true
+              show_forecast: true
+              forecast: {daily_slots: 7, hourly_slots: 24}
+      - type: grid
+        cards:
+          - {type: heading, heading: OpenWeatherMap, icon: mdi:weather-cloudy-clock}
+          - type: custom:weather-hub-lazy
+            min_height: 240
+            grid_options: {columns: full}
+            card: {type: custom:weather-card, entity: weather.openweathermap, name: Home, current: true, details: true, forecast: true, number_of_forecasts: 5}
+          - type: weather-forecast
+            entity: weather.openweathermap
+            name: Hourly
+            forecast_type: hourly
+            show_current: false
+            show_forecast: true
+            grid_options: {columns: full}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card: {type: custom:simple-weather-card, entity: weather.second_home_airport, name: Second home (NWS), primary_info: [humidity, wind_speed], secondary_info: [wind_bearing]}
+
+  # ------------------------------------------------------------- Weather cards
+  - title: Weather cards
+    path: cards
+    icon: mdi:cards-outline
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Platinum Weather, icon: mdi:medal-outline}
+          - type: custom:weather-hub-lazy
+            forecast_entity: weather.home_2
+            min_height: 500
+            grid_options: {columns: full}
+            requires: [sensor.home_temperature_2]
+            card:
+              type: custom:platinum-weather-card
+              section_order: [overview, extended, daily_forecast, slots]
+              option_static_icons: true
+              option_locale: en-US
+              show_section_extended: false
+              entity_temperature: sensor.home_temperature_2
+              entity_apparent_temp: sensor.home_apparent_temperature_2
+              entity_forecast_icon: sensor.whub_fc_icon_0
+              entity_summary: sensor.whub_fc_summary_0
+              entity_humidity: sensor.home_humidity_2
+              entity_pressure: sensor.home_atmospheric_pressure
+              entity_visibility: sensor.home_visibility
+              entity_wind_speed: sensor.home_wind_speed_2
+              entity_wind_gust: sensor.home_wind_gust_speed_2
+              entity_sun: sun.sun
+              entity_forecast_max: sensor.whub_fc_high_0
+              entity_forecast_min: sensor.whub_fc_low_0
+              entity_pop: sensor.whub_fc_pop_0
+              entity_pos: sensor.whub_fc_pos_0
+              entity_forecast_icon_1: sensor.whub_fc_icon_1
+              entity_summary_1: sensor.whub_fc_summary_1
+              entity_forecast_min_1: sensor.whub_fc_low_1
+              entity_forecast_max_1: sensor.whub_fc_high_1
+              entity_pop_1: sensor.whub_fc_pop_1
+              entity_pos_1: sensor.whub_fc_pos_1
+              daily_forecast_days: 5
+              slot_l1: forecast_max
+              slot_l2: forecast_min
+              slot_l3: wind
+              slot_l4: pressure
+              slot_r1: popforecast
+              slot_r2: humidity
+              slot_r3: sun_next
+              slot_r4: visibility
+              slot_r5: remove
+              slot_l5: remove
+      - type: grid
+        cards:
+          - {type: heading, heading: BOM Weather, icon: mdi:weather-sunny}
+          - type: custom:weather-hub-lazy
+            forecast_entity: weather.home_2
+            min_height: 420
+            grid_options: {columns: full}
+            requires: [sensor.home_temperature_2]
+            card:
+              type: custom:bom-weather-card
+              old_icon: "false"
+              static_icons: "true"
+              locale: en-US
+              large_icon_top_margin: -1em
+              temp_top_margin: -38px
+              entity_current_conditions: sensor.whub_fc_icon_0
+              entity_current_text: sensor.whub_fc_summary_0
+              entity_temperature: sensor.home_temperature_2
+              entity_apparent_temp: sensor.home_apparent_temperature_2
+              entity_daytime_high: sensor.whub_fc_high_0
+              entity_daytime_low: sensor.whub_fc_low_0
+              entity_wind_bearing: sensor.openweathermap_wind_bearing
+              entity_wind_speed: sensor.home_wind_speed_2
+              entity_wind_gust: sensor.home_wind_gust_speed_2
+              entity_humidity: sensor.home_humidity_2
+              entity_pressure: sensor.home_atmospheric_pressure
+              entity_visibility: sensor.home_visibility
+              entity_sun: sun.sun
+              entity_pop: sensor.whub_fc_pop_0
+              entity_possible_today: sensor.whub_fc_pos_0
+              slot_l1: daytime_high
+              slot_l2: daytime_low
+              slot_l3: wind
+              slot_l4: pressure
+              slot_l5: sun_next
+              slot_r1: popforecast
+              slot_r2: humidity
+              slot_r3: visibility
+              slot_r4: possible_today
+              slot_r5: sun_following
+              entity_forecast_icon_1: sensor.whub_fc_icon_1
+              entity_forecast_icon_2: sensor.whub_fc_icon_2
+              entity_forecast_icon_3: sensor.whub_fc_icon_3
+              entity_forecast_icon_4: sensor.whub_fc_icon_4
+              entity_forecast_icon_5: sensor.whub_fc_icon_5
+              entity_summary_1: sensor.whub_fc_summary_1
+              entity_summary_2: sensor.whub_fc_summary_2
+              entity_summary_3: sensor.whub_fc_summary_3
+              entity_summary_4: sensor.whub_fc_summary_4
+              entity_summary_5: sensor.whub_fc_summary_5
+              entity_forecast_high_temp_1: sensor.whub_fc_high_1
+              entity_forecast_high_temp_2: sensor.whub_fc_high_2
+              entity_forecast_high_temp_3: sensor.whub_fc_high_3
+              entity_forecast_high_temp_4: sensor.whub_fc_high_4
+              entity_forecast_high_temp_5: sensor.whub_fc_high_5
+              entity_forecast_low_temp_1: sensor.whub_fc_low_1
+              entity_forecast_low_temp_2: sensor.whub_fc_low_2
+              entity_forecast_low_temp_3: sensor.whub_fc_low_3
+              entity_forecast_low_temp_4: sensor.whub_fc_low_4
+              entity_forecast_low_temp_5: sensor.whub_fc_low_5
+              entity_pop_1: sensor.whub_fc_pop_1
+              entity_pop_2: sensor.whub_fc_pop_2
+              entity_pop_3: sensor.whub_fc_pop_3
+              entity_pop_4: sensor.whub_fc_pop_4
+              entity_pop_5: sensor.whub_fc_pop_5
+              entity_pos_1: sensor.whub_fc_pos_1
+              entity_pos_2: sensor.whub_fc_pos_2
+              entity_pos_3: sensor.whub_fc_pos_3
+              entity_pos_4: sensor.whub_fc_pos_4
+              entity_pos_5: sensor.whub_fc_pos_5
+      - type: grid
+        cards:
+          - {type: heading, heading: Weather Station card, icon: mdi:home-thermometer-outline}
+          - type: custom:weather-hub-lazy
+            min_height: 420
+            grid_options: {columns: full}
+            card:
+              type: custom:weather-station-card
+              weather_entity: weather.home_2
+              title: Station 1
+              days: 5
+              forecast_days: 5
+              show_main: true
+              show_current_condition: true
+              show_attributes: true
+              show_pressure: true
+              show_sun: true
+              show_dew_point: true
+              show_wind_gust_speed: true
+              sensors:
+                temperature: sensor.station_1_temperature
+                humidity: sensor.station_1_humidity
+                pressure: sensor.station_1_relative_pressure
+                wind_speed: sensor.station_1_wind_speed
+                gust_speed: sensor.station_1_wind_gust
+                wind_direction: sensor.station_1_wind_direction
+                dew_point: sensor.station_1_dew_point
+                uv_index: sensor.station_1_uv_index
+                precipitation: sensor.station_1_daily_rain
+                illuminance: sensor.station_1_irradiance
+      - type: grid
+        cards:
+          - {type: heading, heading: Weather Conditions card, icon: mdi:weather-partly-rainy}
+          - type: custom:weather-hub-lazy
+            forecast_entity: weather.home_2
+            min_height: 320
+            grid_options: {columns: full}
+            card:
+              type: custom:ha-card-weather-conditions
+              name: Home
+              language: en
+              weather:
+                icons_model: defaulthass
+                moonphase: sensor.moon_phase
+                sun: sun.sun
+                present:
+                  condition: sensor.whub_fc_icon_0
+                  temperature: sensor.home_temperature_2
+                  temperature_feelslike: sensor.home_apparent_temperature_2
+                  temperature_max: sensor.whub_fc_high_0
+                  temperature_min: sensor.whub_fc_low_0
+                  humidity: sensor.home_humidity_2
+                  pressure: sensor.home_atmospheric_pressure
+                  visibility: sensor.home_visibility
+                  wind_speed: sensor.home_wind_speed_2
+                  precipitation_probability: sensor.home_precipitation_probability
+                  precipitation_intensity: sensor.home_precipitation_intensity
+      - type: grid
+        cards:
+          - {type: heading, heading: Temperature heatmap, icon: mdi:grid}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 360
+            grid_options: {columns: full}
+            card: {type: custom:temperature-heatmap-card, entity: sensor.station_1_temperature, title: Station 1 (last 7 days)}
+      - type: grid
+        cards:
+          - {type: heading, heading: World time and weather, icon: mdi:clock-digital}
+          - type: custom:weather-hub-lazy
+            min_height: 200
+            grid_options: {columns: full}
+            card: {type: custom:world-time-card, weather_entity: weather.home_2, clock_style: digital, time_format: "12", show_date: true, show_seconds: false, language: en}
+
+  # ----------------------------------------------------------- Radar & webcams
+  - title: Radar & webcams
+    path: radar
+    icon: mdi:radar
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Regional radar, icon: mdi:map-search}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 30
+            min_height: 440
+            grid_options: {columns: full}
+            card: {type: custom:weather-radar-card, map_style: Auto, zoom_level: 5, height: 440px, frame_count: 12, show_scale: true, show_range: true, show_recenter: true, show_playback: true, show_zoom: true, show_marker: true}
+      - type: grid
+        cards:
+          - {type: heading, heading: Local radar, icon: mdi:map-marker-radius}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 30
+            min_height: 440
+            grid_options: {columns: full}
+            card: {type: custom:weather-radar-card, map_style: Auto, zoom_level: 8, height: 440px, frame_count: 12, show_scale: true, show_range: true, show_recenter: true, show_playback: true, show_zoom: true, show_marker: true}
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:weather-hub-card
+            mode: images
+            title: Windy webcams
+            icon: mdi:webcam
+            platform: windy_webcams
+            limit: 8
+            grid_options: {columns: full}
+            first:
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+              - image.windy_webcams_example
+
+  # ------------------------------------------------------------------- Alerts
+  - title: Alerts
+    path: alerts
+    icon: mdi:alert-outline
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Home, icon: mdi:home-alert-outline}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card: &weatheralerts
+              type: custom:weatheralerts-alert-card
+              entity: sensor.weatheralerts_home_county
+              title: Home county
+              show_title: true
+              display_mode: rotating
+              content_mode: compact
+              headline_source: title
+              rotation_interval: 7
+              show_when_empty: true
+              empty_message: No active alerts
+              show_icon: true
+              show_alert_count: true
+              show_navigation: true
+          - type: custom:weather-hub-lazy
+            throttle: 30
+            grid_options: {columns: full}
+            card: {type: custom:nws-alert-card, nws_zone: XXZ001, title: NWS zone XXZ001}
+      - type: grid
+        cards:
+          - {type: heading, heading: Second home, icon: mdi:home-alert-outline}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card:
+              <<: *weatheralerts
+              entity: sensor.weatheralerts_second_home_county
+              title: Second home county
+          - type: custom:weather-hub-lazy
+            throttle: 30
+            grid_options: {columns: full}
+            card: {type: custom:nws-alert-card, nws_zone: XXZ002, title: NWS zone XXZ002}
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Alert feeds and worldwide disasters
+            icon: mdi:alert-decagram-outline
+            grid_options: {columns: full}
+            groups:
+              - {name: NWS Alerts, platform: nws_alerts}
+              - {name: Weather Alerts, platform: weatheralerts}
+              - {name: GDACS disasters, platform: gdacs, empty: No disaster events within the configured radius.}
+
+  # --------------------------------------------------------------------- Air
+  - title: Air & UV
+    path: air
+    icon: mdi:air-filter
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: AirVisual, icon: mdi:emoticon-outline}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card:
+              type: custom:air-visual-card
+              title: Home
+              layout: modern
+              air_quality_index: sensor.u_s_air_quality_index
+              air_pollution_level: sensor.u_s_air_pollution_level
+              main_pollutant: sensor.u_s_main_pollutant
+              hide_weather: true
+          - type: custom:weather-hub-card
+            mode: entities
+            title: AirVisual
+            icon: mdi:air-filter
+            grid_options: {columns: full}
+            groups: [{name: All readings, platform: airvisual}]
+      - type: grid
+        cards:
+          - {type: heading, heading: UV, icon: mdi:sun-wireless-outline}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            requires: [sensor.openuv_current_uv_index]
+            card: {type: custom:uv-risk-card, entity: sensor.openuv_current_uv_index}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: OpenUV
+            icon: mdi:weather-sunny-alert
+            grid_options: {columns: full}
+            groups: [{name: UV and safe exposure, platform: openuv}]
+      - type: grid
+        cards:
+          - {type: heading, heading: US AQI trend, icon: mdi:chart-line}
+          - type: custom:weather-hub-lazy
+            throttle: 30
+            grid_options: {columns: full}
+            card:
+              type: custom:mini-graph-card
+              name: US AQI, 48 hours
+              hours_to_show: 48
+              points_per_hour: 1
+              entities:
+                - {entity: sensor.home_aqi_us_aqi, name: Home}
+                - {entity: sensor.second_home_aqi_us_aqi, name: Second home}
+              show: {legend: true, labels: true}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Electricity Maps
+            icon: mdi:molecule-co2
+            grid_options: {columns: full}
+            groups: [{name: Grid carbon, platform: co2signal}]
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Pollutants
+            icon: mdi:smog
+            limit: 14
+            grid_options: {columns: full}
+            groups:
+              - {name: "Google Air Quality: home", platform: google_air_quality, exclude: ["*.second_home_*"]}
+              - {name: "Google Air Quality: Second home", platform: google_air_quality, within: ["*.second_home_*"]}
+              - {name: Google AQI, platform: google_aqi}
+
+  # ------------------------------------------------------------- Sun & solar
+  - title: Sun & solar
+    path: sun
+    icon: mdi:white-balance-sunny
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Solar production, icon: mdi:solar-power-variant}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card:
+              type: custom:clock-pv-forecast-card
+              entity_today: sensor.energy_production_today
+              entity_tomorrow: sensor.energy_production_tomorrow
+              max_value: 50
+              display_mode: weekday
+              bar_style: gradient
+              bar_type: smooth
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Forecast.Solar
+            icon: mdi:solar-panel
+            grid_options: {columns: full}
+            groups: [{name: Production, platform: forecast_solar}]
+      - type: grid
+        cards:
+          - {type: heading, heading: Sun, icon: mdi:weather-sunset}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            requires: [sensor.sunset_prediction]
+            title: Sunset Predictor
+            hint: The card is installed, but the sensor it reads is not.
+            card: {type: custom:sunset-predictor-card, entity: sensor.sunset_prediction}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Sun position
+            icon: mdi:sun-angle-outline
+            grid_options: {columns: full}
+            groups:
+              - {name: Sun, platform: sun}
+              - {name: Sunlight on the walls, platform: sunlight_intensity}
+      - type: grid
+        cards:
+          - {type: heading, heading: Seasons, icon: mdi:leaf}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Seasons
+            icon: mdi:calendar-range
+            grid_options: {columns: full}
+            groups:
+              - {name: Season, platform: season}
+              - {name: Solstice Season, platform: solstice_season}
+
+  # ------------------------------------------------------------------- Night sky
+  - title: Night sky
+    path: sky
+    icon: mdi:telescope
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Stargazing, icon: mdi:star-shooting-outline}
+          - type: custom:weather-hub-lazy
+            throttle: 30
+            min_height: 500
+            grid_options: {columns: full}
+            card: {type: custom:astroweather-card, entity: weather.astroweather_backyard, details: true, current: true, deepskydetails: true, forecast: true, graph: true, graph_condition: true, graph_cloudless: true}
+      - type: grid
+        cards:
+          - {type: heading, heading: Moon, icon: mdi:moon-waning-crescent}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 60
+            min_height: 230
+            grid_options: {columns: full}
+            card:
+              type: custom:lunar-phase-card
+              12hr_format: true
+              calendar_modal: false
+              compact_view: false
+              default_card: base
+              hide_buttons: false
+              mile_unit: true
+              moon_position: left
+              number_decimals: 2
+              selected_language: en
+              show_background: true
+              southern_hemisphere: false
+              use_custom: false
+              use_default: true
+              use_entity: false
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Moon
+            icon: mdi:moon-full
+            grid_options: {columns: full}
+            groups:
+              - {name: Lunar Phase, platform: lunar_phase}
+              - {name: Moon, platform: moon}
+              - {name: Phases calendar, include: [calendar.phases_of_the_moon]}
+      - type: grid
+        cards:
+          - {type: heading, heading: Aurora, icon: mdi:aurora}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 30
+            min_height: 300
+            grid_options: {columns: full}
+            card: {type: custom:aurora-weather-card, entity: weather.home_2, location_name: Home, hours: 48, theme: aurora_dynamic}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Space weather
+            icon: mdi:sun-wireless
+            grid_options: {columns: full}
+            groups:
+              - {name: Aurora, platform: aurora}
+              - {name: NOAA Space Weather, platform: noaa_space_weather}
+              - {name: Space station, platform: iss}
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:weather-hub-card
+            mode: entities
+            title: AstroWeather
+            icon: mdi:telescope
+            limit: 16
+            grid_options: {columns: full}
+            groups: [{name: All readings, platform: astroweather}]
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Near-Earth objects
+            icon: mdi:meteor
+            limit: 8
+            grid_options: {columns: full}
+            groups: [{name: NEO Watcher, platform: neo_watcher}]
+
+  # -------------------------------------------------------------- Solar system
+  - title: Solar system
+    path: solar-system
+    icon: mdi:orbit
+    type: panel
+    cards:
+      - type: custom:weather-hub-lazy
+        heavy: true
+        throttle: 60
+        min_height: 600
+        card: {type: custom:ha-planetary-solar-system-card}
+
+  # ----------------------------------------------------------------- Stations
+  - title: Stations
+    path: stations
+    icon: mdi:home-thermometer-outline
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:weather-hub-card
+            mode: compare
+            title: Neighbourhood stations
+            icon: mdi:broadcast
+            grid_options: {columns: full}
+            sources:
+              - name: Station 3
+                sensors: {temperature: sensor.station_3_temperature, feels_like: sensor.station_3_feels_like, dew_point: sensor.station_3_dew_point, humidity: sensor.station_3_humidity, wind_speed: sensor.station_3_wind_speed, wind_gust: sensor.station_3_wind_gust, uv_index: sensor.station_3_uv_index, rain: sensor.station_3_hourly_rain, rain_today: sensor.station_3_daily_rain}
+              - name: Station 2
+                sensors: {temperature: sensor.station_2_temperature, feels_like: sensor.station_2_feels_like, dew_point: sensor.station_2_dew_point, humidity: sensor.station_2_humidity, pressure: sensor.station_2_relative_pressure, wind_speed: sensor.station_2_wind_speed, wind_gust: sensor.station_2_wind_gust, uv_index: sensor.station_2_uv_index, rain: sensor.station_2_hourly_rain, rain_today: sensor.station_2_daily_rain}
+              - name: My Weather Station
+                sensors: {temperature: sensor.my_weather_station_temperature, feels_like: sensor.my_weather_station_feels_like, dew_point: sensor.my_weather_station_dew_point, humidity: sensor.my_weather_station_humidity, pressure: sensor.my_weather_station_relative_pressure, wind_speed: sensor.my_weather_station_wind_speed, wind_gust: sensor.my_weather_station_wind_gust, uv_index: sensor.my_weather_station_uv_index, rain: sensor.my_weather_station_hourly_rain, rain_today: sensor.my_weather_station_daily_rain}
+              - name: Station 1
+                sensors: {temperature: sensor.station_1_temperature, feels_like: sensor.station_1_feels_like, dew_point: sensor.station_1_dew_point, humidity: sensor.station_1_humidity, pressure: sensor.station_1_relative_pressure, wind_speed: sensor.station_1_wind_speed, wind_gust: sensor.station_1_wind_gust, uv_index: sensor.station_1_uv_index, rain: sensor.station_1_hourly_rain, rain_today: sensor.station_1_daily_rain}
+              - name: Station 4
+                sensors: {temperature: sensor.station_4_temperature, feels_like: sensor.station_4_feels_like, dew_point: sensor.station_4_dew_point, humidity: sensor.station_4_humidity, pressure: sensor.station_4_relative_pressure, wind_speed: sensor.station_4_wind_speed, wind_gust: sensor.station_4_wind_gust, uv_index: sensor.station_4_uv_index, rain: sensor.station_4_hourly_rain, rain_today: sensor.station_4_daily_rain}
+      - type: grid
+        cards:
+          - {type: heading, heading: Barometer, icon: mdi:gauge}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            card: {type: custom:barometric-pressure-card, unit: inHg, decimals: 2, entity: sensor.station_1_absolute_pressure, name: Station 1, temperature_entity: sensor.station_1_temperature, wind_entity: sensor.station_1_wind_direction, forecast_mode: zambretti, lang: en}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            requires: [sensor.current_ringset]
+            title: Lightning Detector
+            hint: The card is installed, but no lightning sensor (Blitzortung, AS3935) is.
+            card: {type: custom:lightning-detector-card, entity: sensor.current_ringset}
+      - type: grid
+        cards:
+          - {type: heading, heading: Temperature trend, icon: mdi:thermometer-lines}
+          - type: custom:weather-hub-lazy
+            throttle: 30
+            grid_options: {columns: full}
+            card:
+              type: custom:mini-graph-card
+              name: Outdoor temperature, 24 hours
+              hours_to_show: 24
+              points_per_hour: 2
+              entities:
+                - {entity: sensor.station_1_temperature, name: Station 1}
+                - {entity: sensor.station_2_temperature, name: Station 2}
+                - {entity: sensor.home_airport_temperature, name: Home airport}
+              show: {legend: true, labels: true}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Fishing Assistant
+            icon: mdi:fish
+            limit: 6
+            grid_options: {columns: full}
+            groups: [{name: Fishing scores, platform: fishing_assistant}]
+      - type: grid
+        cards:
+          - {type: heading, heading: Indoor climate, icon: mdi:home-thermometer}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Indoor sensors
+            icon: mdi:water-percent
+            limit: 8
+            grid_options: {columns: full}
+            groups:
+              - {name: Humidity Intelligence, platform: humidity_intelligence}
+              - {name: Humidors and racks, include: ["sensor.humidor_?_temperature", "sensor.humidor_?_humidity", "sensor.top_of_*rack_?_humidity", "sensor.temperature_humidity_sensor_*", "binary_sensor.humidor_?_*_warning", "binary_sensor.top_of_*rack_?_humidity_warning"]}
+              - {name: Nordic Thingy, include: ["sensor.nordic_thingy_52_*"]}
+      - type: grid
+        column_span: 3
+        cards:
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Everything the weather services report
+            icon: mdi:format-list-bulleted
+            limit: 8
+            grid_options: {columns: full}
+            groups:
+              - {name: Ambient Weather Network, platform: ambient_network}
+              - {name: Google Weather, platform: google_weather}
+              - {name: National Weather Service, platform: nws}
+              - {name: OpenWeatherMap, platform: openweathermap}
+
+  # ----------------------------------------------------------------- Aviation
+  - title: Aviation
+    path: aviation
+    icon: mdi:airplane
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Overhead now, icon: mdi:airplane-search}
+          - type: custom:weather-hub-lazy
+            throttle: 15
+            heavy: true
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:flightradar24-card, entity: sensor.flightradar24_current_in_area, interactive_map: false}
+      - type: grid
+        cards:
+          - {type: heading, heading: Radar scope, icon: mdi:radar}
+          - type: custom:weather-hub-lazy
+            throttle: 15
+            heavy: true
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:flightradar24-radar-card, flights_entity: sensor.flightradar24_current_in_area}
+      - type: grid
+        cards:
+          - type: custom:weather-hub-lazy
+            throttle: 15
+            grid_options: {columns: full}
+            card: {type: custom:flightradar-flight-card, entities: [{entity_id: sensor.flightradar24_current_in_area, title: In the area}]}
+          - type: custom:weather-hub-lazy
+            grid_options: {columns: full}
+            requires: [sensor.nearest_plane, sensor.nearest_plane_route]
+            title: Skywatch
+            hint: The card is installed, but the template sensors it reads are not.
+            card: {type: custom:skywatch-card, entity: sensor.nearest_plane, route_entity: sensor.nearest_plane_route}
+      - type: grid
+        cards:
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Airport and airspace
+            icon: mdi:airport
+            grid_options: {columns: full}
+            groups:
+              - {name: FAA delays, platform: faa_delays}
+              - {name: Flightradar24, platform: flightradar24}
+
+  # ----------------------------------------------------------------- Coverage
+  - title: Coverage
+    path: coverage
+    icon: mdi:clipboard-check-outline
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:weather-hub-card
+            mode: coverage
+            title: What is connected
+            icon: mdi:clipboard-check-outline
+            grid_options: {columns: full}
+            integrations:
+              - {name: AirVisual, platform: airvisual, view: Air & UV}
+              - {name: Ambient Weather Network, platform: ambient_network, view: Stations}
+              - {name: AstroWeather, platform: astroweather, view: Night sky}
+              - {name: Aurora, platform: aurora, view: Night sky}
+              - {name: Electricity Maps, platform: co2signal, view: Air & UV}
+              - {name: FAA Delays, platform: faa_delays, view: Aviation}
+              - {name: Fishing Assistant, platform: fishing_assistant, view: Stations}
+              - {name: Flightradar24, platform: flightradar24, view: Aviation}
+              - {name: Forecast.Solar, platform: forecast_solar, view: Sun & solar}
+              - {name: GDACS, platform: gdacs, view: Alerts}
+              - {name: Google Air Quality, platform: google_air_quality, view: Air & UV}
+              - {name: Google AQI, platform: google_aqi, view: Air & UV}
+              - {name: Google Weather, platform: google_weather, view: "Overview, Forecasts"}
+              - {name: Humidity Intelligence, platform: humidity_intelligence, view: Stations}
+              - {name: ISS, platform: iss, view: Night sky}
+              - {name: Lunar Phase, platform: lunar_phase, view: Night sky}
+              - {name: Moon, platform: moon, view: Night sky}
+              - {name: National Weather Service, platform: nws, view: "Overview, Forecasts"}
+              - {name: NEO Watcher, platform: neo_watcher, view: Night sky}
+              - {name: NOAA Space Weather, platform: noaa_space_weather, view: Night sky}
+              - {name: NWS Alerts, platform: nws_alerts, view: Alerts}
+              - {name: OpenUV, platform: openuv, view: Air & UV}
+              - {name: OpenWeatherMap, platform: openweathermap, view: "Overview, Forecasts"}
+              - {name: Season, platform: season, view: Sun & solar}
+              - {name: Solstice Season, platform: solstice_season, view: Sun & solar}
+              - {name: Sun, platform: sun, view: Sun & solar}
+              - {name: Sunlight Intensity, platform: sunlight_intensity, view: Sun & solar}
+              - {name: Weather Alerts, platform: weatheralerts, view: Alerts}
+              - {name: Windy Webcams, platform: windy_webcams, view: Radar & webcams}
+              - {name: AccuWeather, platform: accuweather, inactive: Disabled in Settings}
+              - {name: Climate Advisor, platform: climate_advisor, inactive: Installed but not set up}
+              - {name: NASA Astronomy, platform: nasa_astronomy, inactive: Installed but not set up}
+              - {name: NWS SPC Outlook, platform: nws_spc_outlook, inactive: Installed but not set up}
+              - {name: Satellite Tracker, platform: satellitetracker, inactive: Installed but not set up}
+              - {name: Weather.com, platform: weatherdotcom, inactive: Installed but not set up}
+              - {name: WeatherFlow Forecast, platform: weatherflow_forecast, inactive: Installed but not set up}
+              - {name: WeatherXM, platform: weatherxm, inactive: Installed but not set up}
+            cards:
+              - {name: Air Visual, type: air-visual-card, view: Air & UV}
+              - {name: AlertTicker, type: alert-ticker-card, view: Overview}
+              - {name: AstroWeather, type: astroweather-card, view: Night sky}
+              - {name: Aurora Weather, type: aurora-weather-card, view: Night sky}
+              - {name: Barometric Pressure, type: barometric-pressure-card, view: Stations}
+              - {name: BOM Weather, type: bom-weather-card, view: Weather cards}
+              - {name: Flightradar Flight, type: flightradar-flight-card, view: Aviation}
+              - {name: Flightradar24, type: flightradar24-card, view: Aviation}
+              - {name: Flightradar24 Radar, type: flightradar24-radar-card, view: Aviation}
+              - {name: Hourly Weather, type: hourly-weather, view: Overview}
+              - {name: Lightning Detector, type: lightning-detector-card, requires: [sensor.current_ringset], view: Stations}
+              - {name: Lunar Phase, type: lunar-phase-card, view: Night sky}
+              - {name: Mini Graph, type: mini-graph-card, view: "Air & UV, Stations"}
+              - {name: NWS Alert, type: nws-alert-card, view: Alerts}
+              - {name: Planetary Solar System, type: ha-planetary-solar-system-card, view: Solar system}
+              - {name: Platinum Weather, type: platinum-weather-card, view: Weather cards}
+              - {name: PV Forecast, type: clock-pv-forecast-card, view: Sun & solar}
+              - {name: Simple Weather, type: simple-weather-card, view: Forecasts}
+              - {name: Skywatch, type: skywatch-card, requires: [sensor.nearest_plane], view: Aviation}
+              - {name: Sunset Predictor, type: sunset-predictor-card, requires: [sensor.sunset_prediction], view: Sun & solar}
+              - {name: Temperature Heatmap, type: temperature-heatmap-card, view: Weather cards}
+              - {name: UV Risk, type: uv-risk-card, view: Air & UV}
+              - {name: Weather, type: weather-card, view: Forecasts}
+              - {name: Weather Alerts, type: weatheralerts-alert-card, view: Alerts}
+              - {name: Weather Chart, type: weather-chart-card, view: Forecasts}
+              - {name: Weather Conditions, type: ha-card-weather-conditions, view: Weather cards}
+              - {name: Weather Forecast, type: weather-forecast-card, view: Forecasts}
+              - {name: Weather Radar, type: weather-radar-card, view: "Overview, Radar & webcams"}
+              - {name: Weather Station, type: weather-station-card, view: Weather cards}
+              - {name: World Time, type: world-time-card, view: Weather cards}

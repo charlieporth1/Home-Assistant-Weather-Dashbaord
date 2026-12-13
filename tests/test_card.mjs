@@ -1,0 +1,143 @@
+// Run: node --test tests/test_card.mjs
+// Every name, id and coordinate here is made up.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+class FakeElement {
+  attachShadow() { this.shadowRoot = { innerHTML: '', querySelector: () => ({ append() {} }), querySelectorAll: () => [], addEventListener() {} }; return this.shadowRoot; }
+  addEventListener() {}
+  isConnected = true;
+  offsetHeight = 0;
+}
+const defined = new Map();
+globalThis.HTMLElement = FakeElement;
+globalThis.window = globalThis;
+globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+globalThis.customElements = { define: (n, c) => defined.set(n, c), get: (n) => defined.get(n) };
+new Function(readFileSync(new URL('../www/weather-hub/weather-hub-card.js', import.meta.url), 'utf8'))();
+const hub = globalThis.__weatherHub;
+const Lazy = defined.get('weather-hub-lazy');
+const Card = defined.get('weather-hub-card');
+
+const st = (entity_id, state, attributes = {}) => ({ entity_id, state, attributes });
+const hassOf = (list, entities = {}) => ({ states: Object.fromEntries(list.map((s) => [s.entity_id, s])), entities, devices: {} });
+
+test('coordinates never reach the screen, in any spelling', () => {
+  for (const s of ['NWS Alerts (12.3456,-65.4321)', 'feed 12.3456, -65.4321', 'gdacs 12 3456 65 4321', 'gps_12_3456_65_4321_api']) {
+    assert.doesNotMatch(hub.scrubCoords(s), /3456|4321/, s);
+  }
+  assert.equal(hub.scrubCoords('Humidor #1 Humidity'), 'Humidor #1 Humidity');
+  const hass = hassOf([st('sensor.gdacs_12_3456_65_4321', '2', { friendly_name: 'GDACS (12.3456, -65.4321)' })],
+    { 'sensor.gdacs_12_3456_65_4321': { platform: 'gdacs' } });
+  assert.doesNotMatch(hub.entityName(hass, 'sensor.gdacs_12_3456_65_4321'), /3456|4321/);
+});
+
+test('raw values become readable', () => {
+  assert.equal(hub.shorten('-23.7420500907216'), '-23.74');
+  assert.equal(hub.shorten('0.004567'), '0.0046');
+  assert.equal(hub.shorten('21.5'), '21.5');
+  assert.equal(hub.shorten('2026-12-13T07:00:00.123'), '2026-12-13T07:00:00.123');
+  assert.equal(hub.tidy('good_air_quality'), 'Good air quality');
+  assert.equal(hub.tidy('3 UV index'), '3');
+  assert.equal(hub.formatState({}, st('sensor.a', '12.3456', { unit_of_measurement: 'PARTS_PER_BILLION' })), '12.35 ppb');
+  assert.equal(hub.formatState({}, st('sensor.a', 'unavailable')), 'Unavailable');
+  assert.equal(hub.formatState({}, undefined), 'Not found');
+});
+
+test('rounding happens before locale formatting, so 1.234 (German for 1234) survives', () => {
+  const hass = { formatEntityState: (_, state) => (state === '1234' ? '1.234 km' : 'wrong') };
+  assert.equal(hub.formatState(hass, st('sensor.a', '1234')), '1.234 km');
+});
+
+test('matchEntities: platform, include, exclude and within', () => {
+  const hass = hassOf(['sensor.home_aqi', 'sensor.home_pollen', 'sensor.cabin_aqi', 'light.lamp'].map((id) => st(id, '1')),
+    { 'sensor.home_aqi': { platform: 'air' }, 'sensor.home_pollen': { platform: 'air' }, 'sensor.cabin_aqi': { platform: 'air' }, 'light.lamp': { platform: 'air' } });
+  assert.deepEqual(hub.matchEntities(hass, { platform: 'air' }), ['sensor.cabin_aqi', 'sensor.home_aqi', 'sensor.home_pollen']);
+  assert.deepEqual(hub.matchEntities(hass, { platform: 'air', within: '*home*', exclude: '*pollen' }), ['sensor.home_aqi']);
+  assert.deepEqual(hub.matchEntities(hass, { include: '*cabin*' }), ['sensor.cabin_aqi']);
+});
+
+test('a dead alert feed is not read as "no alerts"', () => {
+  const hass = hassOf([st('sensor.dead', 'unavailable'), st('sensor.quiet', '0', { Alerts: [] }), st('sensor.busy', '2', { Alerts: [{ Event: 'Test Warning' }] })]);
+  assert.equal(hub.readAlerts(hass, 'sensor.dead').ok, false);
+  assert.equal(hub.readAlerts(hass, 'sensor.gone').ok, false);
+  assert.deepEqual(hub.readAlerts(hass, 'sensor.quiet'), { ok: true, alerts: [] });
+  assert.equal(hub.readAlerts(hass, 'sensor.busy').alerts.length, 2, 'an alert without details still counts');
+});
+
+test('forecasts map to one row per calendar day', () => {
+  const now = new Date(2026, 0, 10, 15);
+  const at = (day, hour) => new Date(2026, 0, day, hour).toISOString();
+  const days = hub.toDays([
+    { datetime: at(10, 18), temperature: 20, condition: 'clear-night', is_daytime: false },
+    { datetime: at(11, 6), temperature: 40, condition: 'sunny', is_daytime: true, precipitation_probability: 10 },
+    { datetime: at(11, 18), temperature: 25, condition: 'cloudy', is_daytime: false, precipitation_probability: 60 },
+    { datetime: 'nonsense', temperature: 99 },
+  ], now);
+  assert.equal(days.length, 8);
+  assert.deepEqual(days[1], { condition: 'sunny', high: 40, low: 25, pop: 60, precip: null });
+  assert.equal(days[2], null);
+  const states = hub.forecastStates(days, st('weather.x', 'sunny', { temperature_unit: '°F' }));
+  assert.equal(states['sensor.whub_fc_high_1'].state, '40');
+  assert.equal(states['sensor.whub_fc_high_2'].state, 'unknown');
+  assert.equal(hub.pickForecastType(st('weather.x', '', { supported_features: 6 })), 'twice_daily');
+});
+
+test('cards that expect hass.resources get translations instead of a crash', () => {
+  const hass = hub.withResources({ localize: (k) => (k === 'known' ? 'Known' : '') });
+  assert.equal(hass.resources.en.known, 'Known');
+  assert.equal(hass.resources.en.other, undefined);
+  const own = { resources: {} };
+  assert.equal(hub.withResources(own), own);
+});
+
+const lazy = (config, hass) => {
+  const el = new Lazy();
+  el.setConfig(config);
+  el._onScreen = true;
+  el.hass = hass;
+  return el;
+};
+const settle = () => new Promise((r) => setTimeout(r, 5));
+
+test('lazy wrapper: does not load off-screen, and names the missing sensor', async () => {
+  let made = 0;
+  globalThis.loadCardHelpers = async () => ({ createCardElement: () => { made += 1; return new FakeElement(); } });
+  const off = new Lazy();
+  off.setConfig({ card: { type: 'x' } });
+  off.hass = hassOf([]);
+  await settle();
+  assert.equal(made, 0);
+
+  const waiting = lazy({ card: { type: 'x' }, requires: ['sensor.nope'] }, hassOf([]));
+  await settle();
+  assert.equal(made, 0);
+  assert.match(waiting.shadowRoot.innerHTML, /Needs sensor\.nope/);
+});
+
+test('lazy wrapper: a burst of state changes reaches the card once', async () => {
+  let pushes = 0;
+  globalThis.loadCardHelpers = async () => ({ createCardElement: () => Object.defineProperty(new FakeElement(), 'hass', { set() { pushes += 1; } }) });
+  const el = lazy({ card: { type: 'x' }, throttle: 60 }, hassOf([]));
+  await settle();
+  for (let i = 0; i < 500; i += 1) el.hass = hassOf([]);
+  assert.equal(pushes, 1);
+  el._unmount();
+});
+
+test('lazy wrapper: a failing card is not retried on every state change', async () => {
+  let tries = 0;
+  globalThis.loadCardHelpers = async () => { tries += 1; throw new Error('boom'); };
+  const el = lazy({ card: { type: 'x' } }, hassOf([]));
+  await settle();
+  for (let i = 0; i < 50; i += 1) { el.hass = hassOf([]); await null; }
+  await settle();
+  assert.equal(tries, 1);
+  assert.match(el.shadowRoot.innerHTML, /boom/);
+});
+
+test('config mistakes are reported', () => {
+  assert.throws(() => new Lazy().setConfig({}), /card/);
+  assert.throws(() => new Card().setConfig({ mode: 'nonsense' }));
+});
