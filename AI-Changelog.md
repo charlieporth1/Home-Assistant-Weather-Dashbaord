@@ -50,3 +50,12 @@ Changes made to this project with AI assistance (Claude Code).
 - **Installer:** copies packages, adds history exclusions, and restores both if the configuration check fails.
 - **Testing:** card and installer tests pass. Planes were checked with live data, the sunset estimate with made-up clouds, and lightning with simulated strikes only.
 - **Fixed after the first deploy:** rounding the home position failed while Home Assistant was still starting, which stopped the Skywatch sensors from loading. No other sensors on the server use that component.
+
+## 1.2.0 (2026-12-13): Fishing view
+
+**Request:** Add a fishing score page with everything related to fishing.
+
+- Added a Fishing view: 7-day scores and best hours for all 35 fish sensors, current weather and forecast, weather alerts, sun and moon times, air pressure, 90-day score history, and the existing fishing alert automations. Fishing scores moved here from Stations.
+- New `fishing` mode in the hub card. A failed forecast download shows as no data instead of a score of 0, and a place in a far-off time zone gets a warning.
+- Found that One fishing spot is set to a longitude in China (missing minus sign). Not changed.
+- **Testing:** card tests pass. Rendered locally at desktop and phone widths with made-up scores.

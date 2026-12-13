@@ -1,6 +1,6 @@
 # Weather Hub: one Home Assistant dashboard for every weather plugin
 
-A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 12 views, 31 cards and 29 integrations with data.
+A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 13 views, 31 cards and 29 integrations with data.
 
 Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weather Hub** in the sidebar.
 
@@ -19,7 +19,7 @@ Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weathe
 
 ```text
 ha-weather-dashbaord/
-├── dashboards/weather-hub.yaml            # the dashboard (12 views)
+├── dashboards/weather-hub.yaml            # the dashboard (13 views)
 ├── www/weather-hub/weather-hub-card.js    # hub card and lazy wrapper, no dependencies
 ├── packages/skywatch.yaml                 # nearest plane (third-party, MIT)
 ├── packages/weather_hub.yaml              # lightning rings and sunset estimate
@@ -46,7 +46,8 @@ ha-weather-dashbaord/
 | Sun & solar | Forecast.Solar, sun position, seasons, sunset estimate |
 | Night sky | AstroWeather, Moon, Aurora, space weather, ISS, near-Earth objects |
 | Solar system | Planetary Solar System card |
-| Stations | Neighbourhood stations, barometer, lightning, indoor climate, fishing scores, all service readings |
+| Fishing | 7-day score for every fish and best hours, weather, sun and moon times, score history, fishing alerts |
+| Stations | Neighbourhood stations, barometer, lightning, indoor climate, all service readings |
 | Aviation | Flightradar24 cards, nearest plane, FAA delays |
 | Coverage | Status of every integration and card |
 
@@ -83,7 +84,7 @@ Home Assistant sends every card an update whenever any entity changes, and this 
 - Cards marked `heavy` are removed 10 seconds after they scroll away, or after a minute in a hidden tab.
 - A card that fails to load is retried once a minute, not on every update.
 - The hub card redraws only when an entity it shows has changed.
-- Content is spread over 12 views instead of one long page.
+- Content is spread over 13 views instead of one long page.
 
 ## Card Configuration
 
@@ -111,6 +112,7 @@ The BOM and Platinum cards expect one sensor per forecast day. With `forecast_en
 | `hero` | Current conditions and alert status for each place |
 | `compare` | Sources side by side with a range column |
 | `entities` | Entity groups, chosen by `platform`, `include`, `exclude` and `within` |
+| `fishing` | Fishing Assistant's 7-day scores by place, best fish first; scores of `good` (default 6) or more are outlined |
 | `images` | Webcam and image tiles |
 | `coverage` | Status table of integrations and cards |
 
@@ -131,7 +133,7 @@ groups:
 scripts/deploy.sh
 ```
 
-It connects to the server over Tailscale using your SSH key and needs passwordless `sudo` there. It is safe to run again, and Home Assistant restarts only when `configuration.yaml` has changed.
+It connects to the server over Tailscale using your SSH key and needs passwordless `sudo` there. It is safe to run again, and Home Assistant restarts when `configuration.yaml`, a package or the hub card has changed. A change to the dashboard YAML alone needs no restart.
 
 | Variable | Meaning |
 |---|---|
@@ -181,8 +183,9 @@ Your other dashboards, including the earlier Weather one, are not touched.
 
 ## Known Limits
 
-These come from the third-party cards:
+These come from the third-party cards and integrations:
 
+- **Fishing Assistant** uses air temperature in place of water temperature, so scores sit near 0 in a cold winter. They say nothing about ice fishing or ice safety. It downloads weather separately for every fish and some downloads time out; those fish show dashes until a later update (it tries every 30 minutes).
 - **Lightning Detector** needs time texts Home Assistant has removed. The wrapper supplies them in English.
 - **Simple Weather** crashes on current Home Assistant versions. The wrapper works around it. The card also labels pressure "hPa" whatever the unit, so pressure is left out.
 - **UV Risk** downloads part of its code from unpkg.com, so it needs internet access.

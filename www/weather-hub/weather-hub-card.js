@@ -6,7 +6,7 @@
  *
  * No network requests of its own: everything comes from the `hass` object.
  */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -496,6 +496,47 @@ class WeatherHubLazy extends HTMLElement {
 
 // ───────────────────────────── hub card ─────────────────────────────
 
+const FISH_NAMES = {
+  muskellunge: 'Muskie', pike: 'Northern pike', salmon_atlantic: 'Atlantic salmon', salmon_chinook: 'Chinook salmon',
+};
+const fishName = (f) => FISH_NAMES[f] || tidy(String(f || '')).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+const zoneOffset = (tz, now) => {
+  const at = (timeZone) => new Date(now.toLocaleString('en-US', { timeZone })).getTime();
+  try { return (at(tz) - at('UTC')) / 3600000; } catch { return null; }
+};
+
+/**
+ * Fishing Assistant scores by place. A failed download leaves a score of 0 with no forecast behind it,
+ * so only the forecast counts as data.
+ */
+const readFishing = (hass, ids, now = new Date()) => {
+  const places = new Map();
+  for (const id of ids) {
+    const a = hass.states[id]?.attributes || {};
+    const name = deviceName(hass, id) || a.location || entityName(hass, id);
+    const key = `${name}|${a.lat}|${a.lon}`;
+    if (!places.has(key)) places.set(key, { name, body: a.body_type || '', tz: a.timezone, rows: [] });
+    const p = places.get(key);
+    p.tz ||= a.timezone;
+    p.body ||= a.body_type || '';
+    p.rows.push({ id, fish: fishName(a.fish || entityName(hass, id)), forecast: a.forecast || {}, next: a.next_top_window });
+  }
+  return [...places.values()].map((p) => {
+    let today;
+    try { today = now.toLocaleDateString('en-CA', { timeZone: p.tz }); } catch { today = now.toLocaleDateString('en-CA'); }
+    const days = [...new Set(p.rows.flatMap((r) => Object.keys(r.forecast)))].filter((d) => d >= today).sort().slice(0, 7);
+    const rows = p.rows.map((r) => {
+      const scores = days.map((d) => (Number.isFinite(r.forecast[d]?.score) ? r.forecast[d].score : null));
+      const have = scores.filter((s) => s != null);
+      return { ...r, scores, windows: days.map((d) => r.forecast[d]?.best_window || ''), best: have.length ? Math.max(...have) : -1, sum: have.reduce((x, y) => x + y, 0) };
+    }).sort((x, y) => y.best - x.best || y.sum - x.sum || x.fish.localeCompare(y.fish));
+    const here = zoneOffset(hass.config?.time_zone, now);
+    const there = zoneOffset(p.tz, now);
+    return { ...p, today, days, rows, far: here != null && there != null && Math.abs(here - there) > 4 };
+  });
+};
+
 const STYLE = `
 :host{display:block;container-type:inline-size}
 ha-card{padding:16px;color:var(--primary-text-color);box-sizing:border-box;height:100%}
@@ -540,13 +581,28 @@ td button{text-align:right}
 .cov td.n{text-align:right;white-space:nowrap}
 .st{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .st ha-icon{--mdc-icon-size:18px}
+.waters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,600px),1fr));gap:24px 32px}
+.waters section{min-width:0}
+.best{display:block;font-size:14px;margin:0 0 12px;width:100%}
+.best b{font-weight:500}
+.warnbox{display:flex;gap:8px;font-size:14px;margin:0 0 12px}
+.warnbox ha-icon{color:var(--warning-color,#ffa600)}
+.fish th,.fish td{padding:4px 2px}
+.fish thead th{min-width:44px;text-align:center;font-weight:400}
+.fish thead th:first-child{text-align:left}
+.fish th:first-child{padding-right:12px}
+.fish td:last-child,.fish thead th:last-child{text-align:right;padding-left:12px}
+.fish .s{display:block;width:100%;min-width:40px;line-height:28px;border-radius:4px;text-align:center;background:color-mix(in srgb,#2a78d6 calc(var(--s)*6%),transparent)}
+.fish .s.good{font-weight:700;outline:2px solid var(--primary-text-color);outline-offset:-2px}
+.scale{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;font-size:12px;color:var(--secondary-text-color)}
+.scale i{width:96px;height:10px;border-radius:4px;background:linear-gradient(90deg,transparent,color-mix(in srgb,#2a78d6 60%,transparent));border:1px solid var(--divider-color)}
 .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
 .img{display:block;width:100%;min-width:0}
 .img img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--secondary-background-color)}
 .img span{display:block;font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 `;
 
-const MODES = ['hero', 'compare', 'entities', 'images', 'coverage'];
+const MODES = ['hero', 'compare', 'entities', 'fishing', 'images', 'coverage'];
 const RENDER_MS = 2000;
 
 const COMPARE_ROWS = [
@@ -609,7 +665,7 @@ class WeatherHubCard extends HTMLElement {
     this._timer = null;
   }
 
-  getCardSize() { return { hero: 6, compare: 8, entities: 6, images: 10, coverage: 12 }[this._config?.mode] || 4; }
+  getCardSize() { return { hero: 6, compare: 8, entities: 6, fishing: 12, images: 10, coverage: 12 }[this._config?.mode] || 4; }
 
   getGridOptions() { return { columns: 12, rows: 'auto' }; }
 
@@ -793,6 +849,53 @@ class WeatherHubCard extends HTMLElement {
     return this._head(config.title, config.icon, `${total} ${total === 1 ? 'entity' : 'entities'}`) + sections;
   }
 
+  // Fishing Assistant: every fish for the next seven days, best first.
+  _fishing(hass, config) {
+    this._dynamic = true;
+    const ids = matchEntities(hass, { platform: 'fishing_assistant', include: config.include, exclude: config.exclude });
+    this._watch(...ids);
+    const head = this._head(config.title, config.icon);
+    if (!ids.length) return `${head}<div class="empty">Fishing Assistant is not reporting anything.</div>`;
+    const good = config.good ?? 6;
+    const lang = hass.locale?.language || hass.language || 'en';
+    const hour12 = { 12: true, 24: false }[hass.locale?.time_format];
+    const hours = (w) => {
+      const h = [...String(w).matchAll(/(\d\d):(\d\d)/g)].map((m) => new Date(2000, 0, 1, +m[1], +m[2]));
+      if (h.length !== 2) return '';
+      return new Intl.DateTimeFormat(lang, { hour: 'numeric', ...(hour12 === false ? { minute: '2-digit' } : {}), hour12 }).formatRange(h[0], h[1]);
+    };
+    const day = (d, opts) => new Date(`${d}T12:00`).toLocaleDateString(lang, opts);
+    const waters = readFishing(hass, ids).map((p) => {
+      const dayName = (d) => (d === p.today ? 'Today' : day(d, { weekday: 'short' }));
+      const blank = p.rows.filter((r) => r.best < 0).length;
+      const top = p.rows[0];
+      let best = `<div class="best empty">No forecast right now. Fishing Assistant could not get its weather data.</div>`;
+      if (top.best === 0) best = '<div class="best">Every fish scores 0 all week.</div>';
+      if (top.best > 0) {
+        const i = top.scores.indexOf(top.best);
+        const same = p.rows.filter((r) => r.scores[i] === top.best).length - 1;
+        const when = hours(top.windows[i]);
+        best = `<button class="best" data-entity="${esc(top.id)}" data-key="best${esc(p.name)}">Best this week: <b>${esc(top.fish)}${same ? ` and ${same} more` : ''}, ${
+          p.days[i] === p.today ? 'today' : esc(day(p.days[i], { weekday: 'long' }))}, ${top.best} of 10</b>${when ? ` (${esc(when)})` : ''}</button>`;
+      }
+      const far = p.far ? `<div class="warnbox"><ha-icon icon="mdi:map-marker-alert"></ha-icon><span>This spot is set to the ${esc(p.tz)} time zone, so these scores are for the wrong place. Set it up again in Fishing Assistant with the right coordinates.</span></div>` : '';
+      const cell = (r, i) => {
+        const s = r.scores[i];
+        if (s == null) return '<td class="muted" style="text-align:center" aria-label="No data">–</td>';
+        const tip = `${r.fish}, ${day(p.days[i], { weekday: 'long', month: 'short', day: 'numeric' })}: ${s} of 10${r.windows[i] ? `, best ${hours(r.windows[i])}` : ''}`;
+        return `<td><button class="s${s >= good ? ' good' : ''}" style="--s:${Math.max(0, Math.min(10, s))}" title="${esc(tip)}" aria-label="${esc(tip)}" data-entity="${esc(r.id)}" data-key="${esc(r.id + i)}">${s}</button></td>`;
+      };
+      const next = (r) => {
+        const [, when, w] = /^(\w+): (.*)$/.exec(r.next || '') || [];
+        return when && hours(w) ? `${when} ${hours(w)}` : '–';
+      };
+      return `<section>${this._head(p.name, p.body === 'river' ? 'mdi:waves' : 'mdi:fish', `${p.rows.length} fish${blank ? `, ${blank} without data` : ''}`)}${far}${p.far ? '' : best}${
+        p.days.length ? `<div class="scroll"><table class="fish"><thead><tr><th scope="col">Fish</th>${p.days.map((d) => `<th scope="col">${esc(dayName(d))}<br>${esc(day(d, { day: 'numeric' }))}</th>`).join('')}<th scope="col">Next best hours</th></tr></thead><tbody>${
+          p.rows.map((r) => `<tr><th scope="row">${esc(r.fish)}</th>${p.days.map((_, i) => cell(r, i)).join('')}<td class="muted">${esc(next(r))}</td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+    }).join('');
+    return `${head}<div class="waters">${waters}</div><div class="scale"><span>0 poor</span><i></i><span>10 best</span><span>Outlined: ${good} or higher</span></div>`;
+  }
+
   // Image tiles are updated in place: the proxy token rotates constantly and must not reload pictures.
   _renderImages(body) {
     const hass = this._hass;
@@ -880,5 +983,5 @@ console.info(`%c WEATHER-HUB %c ${VERSION} `, 'background:#0b6bcb;color:#fff', '
 // Exposed for the Node tests.
 globalThis.__weatherHub = {
   scrubCoords, globToRegExp, matchEntities, readAlerts, readValue, toDays, forecastStates, pickForecastType, conditionText,
-  entityName, tidy, shorten, formatState, withResources, withRelativeTime, VERSION,
+  entityName, tidy, shorten, formatState, withResources, withRelativeTime, readFishing, VERSION,
 };

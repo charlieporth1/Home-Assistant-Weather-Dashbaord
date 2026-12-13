@@ -102,6 +102,23 @@ test('relative times: filled in only where Home Assistant has no text', () => {
   assert.equal(localize(`${p}future`, 'time', '2 hours'), 'in 2 hours');
 });
 
+test('fishing: sorted by best score, past days dropped, failed downloads are not zeros', () => {
+  const st = (fish, forecast, timezone = 'America/Chicago', location = 'Lake') => ({ state: '0', attributes: { fish, forecast, timezone, location, lat: 1, lon: 1 } });
+  const f = (score) => ({ score, best_window: '06:00 – 08:00' });
+  const hass = { config: { time_zone: 'America/Chicago' }, entities: {}, devices: {}, states: {
+    'sensor.a': st('walleye', { '2026-07-01': f(9), '2026-07-02': f(2), '2026-07-03': f(4) }),
+    'sensor.b': st('pike', { '2026-07-02': f(6) }),
+    'sensor.c': st('carp', {}),
+    'sensor.d': st('carp', { '2026-07-03': f(1) }, 'Asia/Shanghai', 'River'),
+  } };
+  const [lake, river] = hub.readFishing(hass, Object.keys(hass.states), new Date('2026-07-02T18:00:00Z'));
+  assert.deepEqual(lake.days, ['2026-07-02', '2026-07-03']);
+  assert.deepEqual(lake.rows.map((r) => [r.fish, ...r.scores]), [['Northern pike', 6, null], ['Walleye', 2, 4], ['Carp', null, null]]);
+  assert.equal(lake.far, false);
+  assert.equal(river.far, true);
+  assert.deepEqual(river.days, ['2026-07-03']);
+});
+
 const lazy = (config, hass) => {
   const el = new Lazy();
   el.setConfig(config);

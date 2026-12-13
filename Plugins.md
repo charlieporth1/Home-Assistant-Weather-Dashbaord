@@ -21,7 +21,7 @@ Every weather, sky and flight plugin that Weather Hub is set up for, as installe
 | Aurora | `aurora` | [Built in](https://www.home-assistant.io/integrations/aurora/) | Night sky |
 | Electricity Maps | `co2signal` | [Built in](https://www.home-assistant.io/integrations/co2signal/) | Air & UV |
 | FAA Delays | `faa_delays` | [Built in](https://www.home-assistant.io/integrations/faa_delays/) | Aviation |
-| Fishing Assistant | `fishing_assistant` | [Custom](https://github.com/bairnhard/fishing_assistant) | Stations |
+| Fishing Assistant | `fishing_assistant` | [Custom](https://github.com/bairnhard/fishing_assistant) | Fishing |
 | Flightradar24 | `flightradar24` | [Custom](https://github.com/AlexandrErohin/home-assistant-flightradar24) | Aviation |
 | Forecast.Solar | `forecast_solar` | [Built in](https://www.home-assistant.io/integrations/forecast_solar/) | Sun & solar |
 | GDACS | `gdacs` | [Built in](https://www.home-assistant.io/integrations/gdacs/) | Alerts |
