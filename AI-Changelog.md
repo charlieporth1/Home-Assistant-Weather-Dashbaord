@@ -23,3 +23,10 @@ Changes made to this project with AI assistance (Claude Code).
   - 11 card tests and the installer tests pass.
   - All 12 views were rendered in a local Home Assistant of the same version using a copy of the real states. Fixed from that: barometer units and double sea-level correction, unrounded values, identical sensor names, BOM layout, and a cramped Coverage table.
   - Deployed on 2026-12-13. Configuration check passed, the card and dashboard return HTTP 200, and the weather entities report after the restart. The live dashboard was not viewed while signed in.
+
+## Documentation (2026-12-13): supported plugin list
+
+**Request:** Create a `Plugins.md` file with a supported plugin list.
+
+- Added `Plugins.md`: integrations and cards with their domain or card type, source link, dashboard view and status. Linked from the README.
+- Found one installed card the dashboard does not use, `flightradar24-tracking-card`, and listed it as not added.
