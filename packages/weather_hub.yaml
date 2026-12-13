@@ -1,0 +1,187 @@
+# Weather Hub sensors. Installed by scripts/deploy.sh as <config>/packages/weather_hub.yaml.
+#
+# sensor.current_ringset    feeds the Lightning Detector card from the Blitzortung integration
+# sensor.sunset_prediction  feeds the Sunset Predictor card from forecasts Home Assistant already has
+
+# A DNS filter that blocks Blitzortung's server answers with 0.0.0.0, which is this machine. If an MQTT
+# broker runs here, the integration then connects to that one, looks healthy and never sees a strike.
+# So check that the name leads to a real internet address before believing "no lightning".
+command_line:
+  - binary_sensor:
+      name: Lightning server reachable
+      unique_id: weather_hub_lightning_server
+      device_class: connectivity
+      scan_interval: 300
+      command: >-
+        python3 -c 'import ipaddress, socket;
+        print("ON" if all(ipaddress.ip_address(a[4][0]).is_global
+        for a in socket.getaddrinfo("blitzortung.ha.sed.pl", 1883)) else "OFF")' 2>/dev/null || echo OFF
+
+template:
+  # ── Lightning ───────────────────────────────────────────────────────────────
+  # The card was written for an AS3935 radio sensor. Here the strikes come from the Blitzortung
+  # network and are counted into the distance rings the card draws. Unavailable (and not "no
+  # lightning") for as long as Blitzortung is not set up, not connected or blocked by a DNS filter.
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/1"
+    variables:
+      period: 15        # minutes of strikes the rings count
+      storm_end: 30     # minutes without a strike until a storm is over
+      edges: [0, 5, 10, 20, 30, 40, 60]   # ring limits in miles; ring 0 is "Overhead"
+      connected: >-
+        {{ is_state('binary_sensor.lightning_server_reachable', 'on')
+           and integration_entities('blitzortung') | select('match', '^sensor\\.')
+           | map('states') | reject('in', ['unavailable', 'unknown']) | list | count > 0 }}
+      # [seconds since 1970, distance in miles] of every strike Blitzortung holds, oldest first
+      strikes: >-
+        {%- set ns = namespace(l=[]) -%}
+        {%- for s in states.geo_location if s.attributes.get('source') == 'blitzortung'
+              and s.attributes.get('publication_date') and is_number(s.state) -%}
+          {%- set miles = s.state | float / (1.609344 if s.attributes.get('unit_of_measurement') == 'km' else 1) -%}
+          {%- set ns.l = ns.l + [[as_timestamp(s.attributes.publication_date) | round(0) | int, miles | round(1)]] -%}
+        {%- endfor -%}
+        {{ ns.l | sort }}
+      now_ts: "{{ now().timestamp() | int }}"
+      recent: >-
+        {%- set ns = namespace(l=[]) -%}
+        {%- for s in strikes if now_ts - s[0] <= period * 60 -%}{%- set ns.l = ns.l + [s] -%}{%- endfor -%}
+        {{ ns.l }}
+      # [first, last] strike of the storm going on now, or [0, 0]. Ends a minute early because the
+      # card runs its own countdown and flickers if the storm is still reported after that.
+      storm: >-
+        {%- set old_first = as_timestamp(state_attr('sensor.current_ringset', 'storm_first'), 0) | int -%}
+        {%- set old_last = as_timestamp(state_attr('sensor.current_ringset', 'storm_last'), 0) | int -%}
+        {%- set ns = namespace(first=old_first, last=old_last) -%}
+        {%- for s in strikes if s[0] > ns.last -%}
+          {%- if s[0] - ns.last > storm_end * 60 -%}{%- set ns.first = s[0] -%}{%- endif -%}
+          {%- set ns.last = s[0] -%}
+        {%- endfor -%}
+        {{ [ns.first, ns.last] if now_ts - ns.last < (storm_end - 1) * 60 else [0, 0] }}
+      # Strength is not part of Blitzortung's data. The card needs a number to pick a colour, so every
+      # ring gets the same one and colour shows the count only; the dashboard hides the card's power text.
+      rings: >-
+        {%- set ns = namespace(l=[]) -%}
+        {%- for i in range(edges | count - 1) -%}
+          {%- set c = namespace(n=0) -%}
+          {%- for s in recent if edges[i] <= s[1] < edges[i + 1] -%}{%- set c.n = c.n + 1 -%}{%- endfor -%}
+          {%- set ns.l = ns.l + [{'count': c.n, 'distance_km': (edges[i + 1] * 1.609344) | round(1),
+                'from_units': edges[i], 'to_units': edges[i + 1], 'energy': 200000 if c.n else 0}] -%}
+        {%- endfor -%}
+        {{ ns.l }}
+    sensor:
+      - name: Current Ringset
+        unique_id: weather_hub_current_ringset
+        default_entity_id: sensor.current_ringset
+        icon: mdi:flash
+        availability: "{{ connected }}"
+        state: "{{ now().replace(microsecond=0).isoformat() }}"
+        attributes:
+          timestamp: "{{ now().replace(microsecond=0).isoformat() }}"
+          first: "{{ as_datetime(recent[0][0]).isoformat() if recent else '' }}"
+          last: "{{ as_datetime(recent[-1][0]).isoformat() if recent else '' }}"
+          storm_first: "{{ as_datetime(storm[0]).isoformat() if storm[0] else '' }}"
+          storm_last: "{{ as_datetime(storm[1]).isoformat() if storm[1] else '' }}"
+          period_minutes: "{{ period }}"
+          end_minutes: "{{ storm_end }}"
+          units: mi
+          ring_count: "{{ rings | count - 1 }}"
+          ring_width_km: 16.1
+          out_of_range: "{{ recent | map(attribute=1) | select('ge', edges[-1]) | list | count }}"
+          ring0: "{{ rings[0] }}"
+          ring1: "{{ rings[1] }}"
+          ring2: "{{ rings[2] }}"
+          ring3: "{{ rings[3] }}"
+          ring4: "{{ rings[4] }}"
+          ring5: "{{ rings[5] }}"
+          energy_is_placeholder: "{{ true }}"
+          attribution: Data provided by blitzortung.org
+
+  # ── Sunset ──────────────────────────────────────────────────────────────────
+  # A rule of thumb, not sunset-predictor.com's score: high and middle clouds catch the colour and
+  # score best at 40-70 % cover; low cloud, fog, rain and haze hide it; a clear sky scores 35.
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/15"
+    # Today's result stays up until 45 minutes after sunset.
+    conditions: >-
+      {% set t = as_timestamp(state_attr('sensor.sunset_prediction', 'sunset_time'), 0) %}
+      {{ not 0 <= now().timestamp() - t < 2700 }}
+    actions:
+      - action: weather.get_forecasts
+        target: {entity_id: weather.astroweather_backyard}
+        data: {type: hourly}
+        response_variable: sky
+        continue_on_error: true
+      - action: weather.get_forecasts
+        target: {entity_id: weather.home_2}
+        data: {type: hourly}
+        response_variable: wx
+        continue_on_error: true
+      - variables:
+          sunset: "{{ state_attr('sun.sun', 'next_setting') }}"
+          # The hourly forecast nearest to sunset, and {} when none is within 90 minutes.
+          s: >-
+            {%- set ns = namespace(best={}, gap=5400) -%}
+            {%- for f in ((sky | default({}, true)).get('weather.astroweather_backyard') or {}).get('forecast') or [] -%}
+              {%- set gap = (as_timestamp(f.datetime, 0) - as_timestamp(sunset, 0)) | abs -%}
+              {%- if gap <= ns.gap -%}{%- set ns.gap = gap -%}{%- set ns.best = f -%}{%- endif -%}
+            {%- endfor -%}
+            {{ {'high': ns.best.cloud_area_fraction_high, 'mid': ns.best.cloud_area_fraction_medium,
+                'low': ns.best.cloud_area_fraction_low, 'all': ns.best.cloud_area_fraction,
+                'fog': ns.best.get('fog2m_area_fraction') or 0, 'rh': ns.best.humidity}
+               if ns.best and is_number(ns.best.get('cloud_area_fraction_high')) else {} }}
+          w: >-
+            {%- set ns = namespace(best={}, gap=5400) -%}
+            {%- for f in ((wx | default({}, true)).get('weather.home_2') or {}).get('forecast') or [] -%}
+              {%- set gap = (as_timestamp(f.datetime, 0) - as_timestamp(sunset, 0)) | abs -%}
+              {%- if gap <= ns.gap -%}{%- set ns.gap = gap -%}{%- set ns.best = f -%}{%- endif -%}
+            {%- endfor -%}
+            {{ {'rain': ns.best.get('precipitation_probability') or 0, 'temp': ns.best.get('temperature')} if ns.best else {} }}
+          score: >-
+            {%- if s -%}
+              {%- set canvas = [s.high | float, 0.8 * s.mid | float(0)] | max -%}
+              {%- set colour = canvas / 40 if canvas < 40 else (1 if canvas <= 70 else 1 - 0.6 * (canvas - 70) / 30) -%}
+              {%- set clear = (1 - 0.85 * s.low | float(0) / 100) * (1 - 0.5 * ([s.mid | float(0) - 60, 0] | max) / 40)
+                    * (1 - 0.8 * s.fog | float(0) / 100) * (1 - 0.5 * (w.rain if w else 0) / 100)
+                    * (1 - 0.2 * ([s.rh | float(0) - 70, 0] | max) / 30) -%}
+              {{ ((35 + 65 * colour) * clear) | round(0) | int }}
+            {%- else -%}{{ -1 }}{%- endif -%}
+          hours: "{{ ((as_timestamp(sunset, 0) - now().timestamp()) / 3600) | round(1) }}"
+    sensor:
+      - name: Sunset Prediction
+        unique_id: weather_hub_sunset_prediction
+        default_entity_id: sensor.sunset_prediction
+        icon: mdi:weather-sunset
+        availability: "{{ score >= 0 }}"
+        state: "{{ score }}"
+        attributes:
+          location: Sunset estimate
+          label: "{{ 'Very High' if score >= 90 else 'High' if score >= 70 else 'Moderate' if score >= 40 else 'Low' }}"
+          confidence: "{{ 'medium' if hours <= 12 else 'low' }}"
+          target_date: "{{ as_local(as_datetime(sunset)).date().isoformat() }}"
+          sunset_time: "{{ sunset }}"
+          sunrise_time: "{{ state_attr('sun.sun', 'next_rising') }}"
+          timezone: "{{ now().tzinfo.key }}"
+          explanation: >-
+            Local estimate from the cloud forecast at sunset: {{ s.high | round(0) }}% high,
+            {{ s.mid | round(0) }}% middle and {{ s.low | round(0) }}% low cloud.
+            {% if s.low > 60 %}Low cloud will probably hide the colour.
+            {%- elif s.high < 15 and s.mid < 15 %}Little cloud to catch the colour, so expect a plain, clear sunset.
+            {%- elif score >= 70 %}Enough higher cloud to light up, with a mostly open horizon.
+            {%- else %}Some colour is possible.{% endif %}
+          cloud_cover: "{{ s.all }}"
+          cloud_high: "{{ s.high }}"
+          cloud_middle: "{{ s.mid }}"
+          cloud_low: "{{ s.low }}"
+          humidity: "{{ s.rh }}"
+          rain_probability: "{{ (w.rain / 100) if w else none }}"
+          # The card expects degrees Celsius and converts for display.
+          temperature: >-
+            {%- if w and is_number(w.temp) -%}
+              {{ ((w.temp - 32) / 1.8) | round(1) if state_attr('weather.home_2', 'temperature_unit') == '°F' else w.temp }}
+            {%- else -%}{{ none }}{%- endif -%}

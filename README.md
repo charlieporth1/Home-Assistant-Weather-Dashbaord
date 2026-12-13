@@ -11,6 +11,7 @@ Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weathe
 - **Compares sources.** Google Weather, NWS, OpenWeatherMap and a nearby station are shown side by side with the range between them.
 - **Two places.** Home and a second home.
 - **Honest alerts.** A feed that is down is shown as "no data", never as "no active alerts".
+- **Adds missing sensors.** Two Home Assistant packages supply the Skywatch, Sunset Predictor and Lightning Detector cards. See [Added Sensors](#added-sensors).
 - **Coverage view.** Shows which integrations and cards are live, partial, waiting for data, disabled or never set up.
 - **Keeps your location off the screen.** Some integrations put home coordinates in entity names. The hub card removes them from what it displays.
 
@@ -20,6 +21,8 @@ Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weathe
 ha-weather-dashbaord/
 ├── dashboards/weather-hub.yaml            # the dashboard (12 views)
 ├── www/weather-hub/weather-hub-card.js    # hub card and lazy wrapper, no dependencies
+├── packages/skywatch.yaml                 # nearest plane (third-party, MIT)
+├── packages/weather_hub.yaml              # lightning rings and sunset estimate
 ├── scripts/deploy.sh                      # run this: copies, installs, restarts if needed, checks
 ├── scripts/install_remote.py              # runs on the server, called by deploy.sh
 ├── tests/test_card.mjs                    # card tests
@@ -40,24 +43,36 @@ ha-weather-dashbaord/
 | Radar & webcams | Weather Radar card and Windy webcams |
 | Alerts | NWS Alerts, Weather Alerts, GDACS |
 | Air & UV | AirVisual, Google Air Quality, Google AQI, OpenUV, Electricity Maps |
-| Sun & solar | Forecast.Solar, sun position, seasons |
+| Sun & solar | Forecast.Solar, sun position, seasons, sunset estimate |
 | Night sky | AstroWeather, Moon, Aurora, space weather, ISS, near-Earth objects |
 | Solar system | Planetary Solar System card |
-| Stations | Neighbourhood stations, barometer, indoor climate, fishing scores, all service readings |
-| Aviation | Flightradar24 cards, FAA delays |
+| Stations | Neighbourhood stations, barometer, lightning, indoor climate, fishing scores, all service readings |
+| Aviation | Flightradar24 cards, nearest plane, FAA delays |
 | Coverage | Status of every integration and card |
 
-### Waiting for a sensor
+## Added Sensors
 
-These cards are installed, but the sensor they read does not exist yet. They show a short note and start working once it does.
+| Card | Sensors | Where the data comes from |
+|---|---|---|
+| Skywatch | `sensor.nearest_plane`, `sensor.nearest_plane_route` | adsb.fi and adsbdb.com, no account needed |
+| Sunset Predictor | `sensor.sunset_prediction` | Estimated here from your AstroWeather cloud forecast and weather entity |
+| Lightning Detector | `sensor.current_ringset` | Blitzortung lightning network, **needs the setup below** |
 
-| Card | Needs |
-|---|---|
-| Lightning Detector | `sensor.current_ringset` (a Blitzortung or AS3935 sensor) |
-| Sunset Predictor | `sensor.sunset_prediction` |
-| Skywatch | `sensor.nearest_plane` and `sensor.nearest_plane_route` |
+- **Planes:** your home position is rounded to 0.1° (about 7 miles) before it is sent to adsb.fi. Distances are worked out locally from the exact position.
+- **Sunset:** the score is a rule of thumb: mid and high cloud help, low cloud and rain hurt. It is not sunset-predictor.com's score, which needs an account with them.
 
-AccuWeather is disabled in Settings. Climate Advisor, NASA Astronomy, NWS SPC Outlook, Satellite Tracker, Weather.com, WeatherFlow Forecast and WeatherXM are installed but not set up. Once one is set up, the Coverage view counts its entities; add it to a view to see them.
+### Lightning
+
+1. If a DNS filter such as Pi-hole blocks `blitzortung.ha.sed.pl`, allow it. On this network a rule for all `.pl` addresses blocks it.
+2. Go to **Settings → Devices & services → Add integration → Blitzortung** and choose your home zone.
+
+Until both are done the card says it is waiting for data. `binary_sensor.lightning_server_reachable` checks the address, because a blocked one would otherwise look like "no lightning".
+
+Strikes come from a volunteer network, not a sensor at home, and carry no strength, so the card's power reading is hidden. Do not rely on it for safety.
+
+### Not set up
+
+AccuWeather is disabled in Settings. Blitzortung needs the steps above. Climate Advisor, NASA Astronomy, NWS SPC Outlook, Satellite Tracker, Weather.com, WeatherFlow Forecast and WeatherXM are installed but not set up. Once one is set up, the Coverage view counts its entities; add it to a view to see them.
 
 ## Why the tab should not freeze
 
@@ -85,6 +100,7 @@ Wraps any other card.
 | `throttle` | `5` | Seconds between updates |
 | `heavy` | `false` | Remove the card while it is out of sight |
 | `min_height` | `120` | Space to reserve, in pixels |
+| `css` | none | Extra CSS added inside the card |
 
 The BOM and Platinum cards expect one sensor per forecast day. With `forecast_entity`, the wrapper supplies them as `sensor.whub_fc_<icon|summary|high|low|pop|pos>_<0-7>` from a real forecast. They exist only inside that card and are never written to Home Assistant.
 
@@ -126,11 +142,13 @@ It connects to the server over Tailscale using your SSH key and needs passwordle
 
 What it changes on the server:
 
-- adds `www/weather-hub/weather-hub-card.js` and `weather-hub.yaml`
+- adds `www/weather-hub/weather-hub-card.js`, `weather-hub.yaml` and the two files in `packages/`
+- turns on packages in `configuration.yaml` and keeps the fast-changing plane and lightning sensors out of the history database
+- downloads the Blitzortung integration v1.9.0 (checksum verified) if it is not installed; it does nothing until you add it
 - copies the Platinum card's icons into the BOM card's folder, which ships without them (existing files are kept)
 - adds the `weather-hub` dashboard to `configuration.yaml` and the card to `.storage/lovelace_resources`, each with a dated `.bak-…` copy first
 
-If Home Assistant's own configuration check fails, the old `configuration.yaml` is put back and nothing is restarted.
+If Home Assistant's own configuration check fails, the old `configuration.yaml` and packages are put back and nothing is restarted.
 
 ### Adding the dashboard by hand
 
@@ -156,7 +174,7 @@ python3 tests/test_install.py
 
 1. Remove the `weather-hub:` block from `configuration.yaml`.
 2. Remove the `weather-hub-card.js` entry in **Settings → Dashboards → ⋮ → Resources**.
-3. Delete `weather-hub.yaml` and `www/weather-hub/` from the config folder.
+3. Delete `weather-hub.yaml`, `www/weather-hub/`, `packages/skywatch.yaml` and `packages/weather_hub.yaml` from the config folder. If you added Blitzortung, remove it in Settings first, then delete `custom_components/blitzortung/`.
 4. Restart Home Assistant.
 
 Your other dashboards, including the earlier Weather one, are not touched.
@@ -165,6 +183,7 @@ Your other dashboards, including the earlier Weather one, are not touched.
 
 These come from the third-party cards:
 
+- **Lightning Detector** needs time texts Home Assistant has removed. The wrapper supplies them in English.
 - **Simple Weather** crashes on current Home Assistant versions. The wrapper works around it. The card also labels pressure "hPa" whatever the unit, so pressure is left out.
 - **UV Risk** downloads part of its code from unpkg.com, so it needs internet access.
 - **Weather Radar** now needs an API key for its CARTO map styles. This dashboard uses the `Auto` style, which does not.

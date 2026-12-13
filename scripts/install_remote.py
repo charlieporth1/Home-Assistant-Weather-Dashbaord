@@ -4,6 +4,8 @@
 usage: install_remote.py <unpacked project dir> <HA config dir> <container> <version>
 Exit codes: 0 = installed, no restart needed; 10 = installed, restart needed; 1 = nothing was registered.
 """
+import hashlib
+import io
 import json
 import os
 import re
@@ -12,7 +14,9 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 import uuid
+import zipfile
 
 CARD = "/local/weather-hub/weather-hub-card.js"
 DASHBOARD = """    weather-hub:
@@ -23,6 +27,15 @@ DASHBOARD = """    weather-hub:
       show_in_sidebar: true
       require_admin: false
 """
+
+PACKAGES = "  packages: !include_dir_named packages\n"
+
+# Entities that change every few seconds or minutes and whose history nothing uses.
+NOT_RECORDED = ("sensor.nearest_plane*", "sensor.current_ringset", "geo_location.lightning_strike_*")
+
+# Source of the lightning strikes; a fixed release, checked against its SHA-256.
+BLITZORTUNG = ("https://github.com/mrk-its/homeassistant-blitzortung/releases/download/v1.9.0/blitzortung.zip",
+               "a21b24b3cc22d36027673fdd92731c8c439aa7d1a5f695353312dbef15aaa049")
 
 # The BOM card loads /local/icons/weather_icons/{static,animated}/<name>.svg, which HACS does not
 # install. The Platinum card ships equivalent artwork, so copies of that are put there instead.
@@ -50,6 +63,69 @@ def add_dashboard(text):
         raise ValueError("configuration.yaml has a lovelace: section in a layout this script does not know. "
                          "Add the dashboard by hand (see README).")
     return text.rstrip() + "\n\nlovelace:\n  dashboards:\n" + DASHBOARD
+
+
+def add_packages(text):
+    """configuration.yaml text that loads the packages folder (unchanged when it already does)."""
+    if re.search(r"^ +packages: *!include_dir_(merge_)?named +packages/? *$", text, re.M):
+        return text
+    if re.search(r"^ {2}packages:", text, re.M):
+        raise ValueError("configuration.yaml already loads packages another way. Copy the files in packages/ there by hand.")
+    found = re.search(r"^homeassistant:[ \t]*(?:#.*)?\n", text, re.M)
+    if found:
+        return text[:found.end()] + PACKAGES + text[found.end():]
+    if re.search(r"^homeassistant:", text, re.M):
+        raise ValueError("configuration.yaml has a homeassistant: section in a layout this script does not know. "
+                         "Add the packages line by hand (see README).")
+    return text.rstrip() + "\n\nhomeassistant:\n" + PACKAGES
+
+
+def add_exclusions(text):
+    """Keep NOT_RECORDED out of the database, by extending an existing recorder exclude list."""
+    found = re.search(r"^recorder:[ \t]*\n(?:(?:[ \t#].*)?\n)*?[ ]{2}exclude:[ \t]*\n(?:(?:[ ]{3,}.*|[ \t]*#.*|[ \t]*)\n)*?[ ]{4}entity_globs:[ \t]*\n", text, re.M)
+    if not found:
+        print("    NOTE: no recorder exclude list found; see README to keep fast-changing sensors out of the database")
+        return text
+    new = "".join(f"      - {glob}\n" for glob in NOT_RECORDED if f"- {glob}\n" not in text)
+    return text[:found.end()] + new + text[found.end():]
+
+
+def copy_packages(project, config, stamp):
+    """Copy packages/*.yaml; returns [(path, backup or None)] for the files that changed."""
+    target = os.path.join(config, "packages")
+    os.makedirs(target, exist_ok=True)
+    changed = []
+    for name in sorted(os.listdir(os.path.join(project, "packages"))):
+        src, dst = os.path.join(project, "packages", name), os.path.join(target, name)
+        if not name.endswith(".yaml") or name.startswith("."):
+            continue
+        backup = None
+        if os.path.exists(dst):
+            if open(src, "rb").read() == open(dst, "rb").read():
+                continue
+            backup = f"{dst}.bak-{stamp}"
+            shutil.copy2(dst, backup)
+        shutil.copyfile(src, dst)
+        os.chmod(dst, 0o644)
+        changed.append((dst, backup))
+    return changed
+
+
+def install_blitzortung(config):
+    """Download the integration unless some version is already there; True when it was added."""
+    target = os.path.join(config, "custom_components/blitzortung")
+    if os.path.exists(target):
+        return False
+    url, digest = BLITZORTUNG
+    with urllib.request.urlopen(url, timeout=60) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("The Blitzortung download does not match its expected checksum; it was not installed.")
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(target)) as tmp:
+        zipfile.ZipFile(io.BytesIO(data)).extractall(os.path.join(tmp, "blitzortung"))
+        os.rename(os.path.join(tmp, "blitzortung"), target)
+    print("    Blitzortung integration files added")
+    return True
 
 
 def add_resource(data, url):
@@ -111,18 +187,26 @@ def main():
         os.chmod(dst, 0o644)
     copy_icons(config)
 
-    restart = False
+    restart = install_blitzortung(config)
     with open(conf, encoding="utf-8") as f:
         before = f.read()
-    after = add_dashboard(before)
-    if after != before:
-        replace_file(conf, after, stamp)
-        print("    Dashboard added to configuration.yaml; checking the configuration (about a minute)")
+    after = add_exclusions(add_packages(add_dashboard(before)))
+    packages = copy_packages(project, config, stamp)
+    if after != before or packages:
+        if after != before:
+            replace_file(conf, after, stamp)
+        print("    Configuration changed; checking the configuration (about a minute)")
         code, output = check_config(container)
         if code:
-            shutil.copy2(f"{conf}.bak-{stamp}", conf)
+            if after != before:
+                shutil.copy2(f"{conf}.bak-{stamp}", conf)
+            for path, backup in packages:
+                if backup:
+                    shutil.copy2(backup, path)
+                else:
+                    os.remove(path)
             print("\n".join(output.splitlines()[-25:]))
-            print("ERROR: the configuration check failed. configuration.yaml was restored and nothing was restarted.")
+            print("ERROR: the configuration check failed. The previous configuration was restored and nothing was restarted.")
             return 1
         restart = True
 

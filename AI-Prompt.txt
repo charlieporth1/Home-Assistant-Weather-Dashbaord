@@ -16,6 +16,10 @@ pubish git resullts and comments
 
 Can you create a Plugins.md file with a supported plugin list
 
+can you add fishing score to it? 
+
+an you add a fishing score page to it, make it include everything related to fishing
+
 ## 
 # agy   --dangerously-skip-permissions
 claude --resume f4752d48-2501-4b31-bc1e-0ae32efdcbf7

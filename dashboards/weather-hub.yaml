@@ -597,7 +597,7 @@ views:
             grid_options: {columns: full}
             requires: [sensor.sunset_prediction]
             title: Sunset Predictor
-            hint: The card is installed, but the sensor it reads is not.
+            hint: It is worked out from the AstroWeather forecast every 15 minutes (packages/weather_hub.yaml).
             card: {type: custom:sunset-predictor-card, entity: sensor.sunset_prediction}
           - type: custom:weather-hub-card
             mode: entities
@@ -749,12 +749,16 @@ views:
           - {type: heading, heading: Barometer, icon: mdi:gauge}
           - type: custom:weather-hub-lazy
             grid_options: {columns: full}
+            # The gauge has a fixed width that spills out of a narrow card; let it shrink.
+            css: ".gauge svg { max-width: 100% }"
             card: {type: custom:barometric-pressure-card, unit: inHg, decimals: 2, entity: sensor.station_1_absolute_pressure, name: Station 1, temperature_entity: sensor.station_1_temperature, wind_entity: sensor.station_1_wind_direction, forecast_mode: zambretti, lang: en}
           - type: custom:weather-hub-lazy
             grid_options: {columns: full}
             requires: [sensor.current_ringset]
             title: Lightning Detector
-            hint: The card is installed, but no lightning sensor (Blitzortung, AS3935) is.
+            hint: Add the Blitzortung integration under Settings, Devices & services, and let blitzortung.ha.sed.pl through your DNS filter (Pi-hole).
+            # Blitzortung does not report strike strength, so the card's "max power" lines are hidden.
+            css: ".interp-text { display: none }"
             card: {type: custom:lightning-detector-card, entity: sensor.current_ringset}
       - type: grid
         cards:
@@ -841,14 +845,13 @@ views:
           - type: custom:weather-hub-lazy
             throttle: 15
             heavy: true
-            min_height: 300
             grid_options: {columns: full}
             card: {type: custom:flightradar24-tracking-card, entity: sensor.outside_flightradar24_additional_tracked}
           - type: custom:weather-hub-lazy
             grid_options: {columns: full}
             requires: [sensor.nearest_plane, sensor.nearest_plane_route]
             title: Skywatch
-            hint: The card is installed, but the template sensors it reads are not.
+            hint: They come from packages/skywatch.yaml and need adsb.fi to be reachable.
             card: {type: custom:skywatch-card, entity: sensor.nearest_plane, route_entity: sensor.nearest_plane_route}
       - type: grid
         cards:
@@ -907,6 +910,7 @@ views:
               - {name: Weather Alerts, platform: weatheralerts, view: Alerts}
               - {name: Windy Webcams, platform: windy_webcams, view: Radar & webcams}
               - {name: AccuWeather, platform: accuweather, inactive: Disabled in Settings}
+              - {name: Blitzortung, platform: blitzortung, inactive: Installed but not set up}
               - {name: Climate Advisor, platform: climate_advisor, inactive: Installed but not set up}
               - {name: NASA Astronomy, platform: nasa_astronomy, inactive: Installed but not set up}
               - {name: NWS SPC Outlook, platform: nws_spc_outlook, inactive: Installed but not set up}

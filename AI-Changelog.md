@@ -30,3 +30,23 @@ Changes made to this project with AI assistance (Claude Code).
 
 - Added `Plugins.md`: integrations and cards with their domain or card type, source link, dashboard view and status. Linked from the README.
 - Found one installed card the dashboard does not use, `flightradar24-tracking-card`, and listed it as not added.
+
+## Dashboard update (2026-12-13): Flightradar24 tracking card
+
+**Request:** Add the missing Flightradar24 tracking card to the Aviation view and redeploy.
+
+- Added `flightradar24-tracking-card` to the Aviation and Coverage views; the dashboard now has 31 cards. Updated `README.md` and `Plugins.md`.
+- It follows flights you choose to track in the Flightradar24 integration, and shows "No tracked flights" until there is one.
+- **Testing:** rendered locally with no flights and with a made-up sample flight. Card and installer tests pass.
+
+## 1.1.0 (2026-12-13): sensors for the three waiting cards
+
+**Request:** Set up the missing sensors for the Lightning Detector, Skywatch and Sunset Predictor cards.
+
+- **Skywatch:** added the card author's sensor package (`packages/skywatch.yaml`). The one change: home position is rounded to 0.1° before it is sent.
+- **Sunset Predictor:** added a local estimate from existing forecasts, because the original service needs an account.
+- **Lightning Detector:** added ring counts built from Blitzortung strikes, and the Blitzortung files. Still to do by the user: allow `blitzortung.ha.sed.pl` in Pi-hole and add the integration. A reachability check prevents a false "no lightning".
+- **Card wrapper:** new `css` option, `unavailable` sensors count as missing, and time texts Home Assistant removed are supplied. The barometer gauge now fits narrow cards.
+- **Installer:** copies packages, adds history exclusions, and restores both if the configuration check fails.
+- **Testing:** card and installer tests pass. Planes were checked with live data, the sunset estimate with made-up clouds, and lightning with simulated strikes only.
+- **Fixed after the first deploy:** rounding the home position failed while Home Assistant was still starting, which stopped the Skywatch sensors from loading. No other sensors on the server use that component.

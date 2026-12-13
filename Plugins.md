@@ -5,9 +5,9 @@ Every weather, sky and flight plugin that Weather Hub is set up for, as installe
 | | Count |
 |---|---|
 | Integrations on the dashboard | 29 |
-| Integrations recognised but not active | 8 |
-| Cards on the dashboard | 28 |
-| Cards waiting for a sensor | 3 |
+| Integrations recognised but not active | 9 |
+| Cards on the dashboard | 30 |
+| Cards waiting for a sensor | 1 |
 
 ## Integrations
 
@@ -54,6 +54,7 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 | Integration | Domain | Source | Status |
 |---|---|---|---|
 | AccuWeather | `accuweather` | [Built in](https://www.home-assistant.io/integrations/accuweather/) | Disabled in Settings |
+| Blitzortung | `blitzortung` | [Custom](https://github.com/mrk-its/homeassistant-blitzortung) | Installed but not set up |
 | Climate Advisor | `climate_advisor` | [Custom](https://github.com/gunkl/ClimateAdvisor) | Installed but not set up |
 | NASA Astronomy | `nasa_astronomy` | [Custom](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | Installed but not set up |
 | NWS SPC Outlook | `nws_spc_outlook` | [Custom](https://github.com/sedward5/nws_spc_outlook) | Installed but not set up |
@@ -84,6 +85,8 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 | [Platinum Weather](https://github.com/Makin-Things/platinum-weather-card) | `custom:platinum-weather-card` | Weather cards |
 | [PV Forecast](https://github.com/dropqube/pv-forecast-card) | `custom:clock-pv-forecast-card` | Sun & solar |
 | [Simple Weather](https://github.com/kalkih/simple-weather-card) | `custom:simple-weather-card` | Forecasts |
+| [Skywatch](https://github.com/0xwilko/skywatch-card) | `custom:skywatch-card` | Aviation |
+| [Sunset Predictor](https://github.com/mishasyrbu/sunset-predictor-card) | `custom:sunset-predictor-card` | Sun & solar |
 | [Temperature Heatmap](https://github.com/zanac/temperature-heatmap-card) | `custom:temperature-heatmap-card` | Weather cards |
 | [UV Risk](https://github.com/VitisEK/uv-risk-card) | `custom:uv-risk-card` | Air & UV |
 | [Weather](https://github.com/bramkragten/weather-card) | `custom:weather-card` | Forecasts |
@@ -97,15 +100,15 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 
 The Flightradar24, Flightradar24 Tracking and Weather Alerts cards come with their integrations, so they need no separate install.
 
+Skywatch and Sunset Predictor read sensors from this project's `packages/` folder. The sunset score is a local estimate, not sunset-predictor.com's.
+
 ### Waiting for a sensor
 
-These are installed and placed on the dashboard, but the sensor they read does not exist yet.
+The sensor exists, but stays unavailable until Blitzortung is set up. See [README](README.md#lightning).
 
 | Card | Type | Needs | Shown in |
 |---|---|---|---|
 | [Lightning Detector](https://github.com/ironsheep/lovelace-lightning-detector-card) | `custom:lightning-detector-card` | `sensor.current_ringset` | Stations |
-| [Skywatch](https://github.com/0xwilko/skywatch-card) | `custom:skywatch-card` | `sensor.nearest_plane`, `sensor.nearest_plane_route` | Aviation |
-| [Sunset Predictor](https://github.com/mishasyrbu/sunset-predictor-card) | `custom:sunset-predictor-card` | `sensor.sunset_prediction` | Sun & solar |
 
 ## Adding another plugin
 

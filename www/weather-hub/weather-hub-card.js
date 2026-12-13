@@ -6,7 +6,7 @@
  *
  * No network requests of its own: everything comes from the `hass` object.
  */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -283,6 +283,27 @@ const withResources = (hass) => {
   return { ...hass, resources: new Proxy({}, { get: () => table }) };
 };
 
+/**
+ * The Lightning Detector card builds "5 minutes ago" from translations Home Assistant has removed,
+ * which leaves those texts empty. Supply them (in English) when Home Assistant has none.
+ */
+const withRelativeTime = (hass) => {
+  const prefix = 'ui.components.relative_time.';
+  if (typeof hass.localize !== 'function') return hass;
+  return {
+    ...hass,
+    localize: (key, ...args) => {
+      const text = hass.localize(key, ...args);
+      if (text || !String(key).startsWith(prefix)) return text;
+      const [kind, unit] = key.slice(prefix.length).split('.');
+      if (kind === 'duration') return `${args[1]} ${unit}${args[1] === 1 ? '' : 's'}`;
+      return { past: `${args[1]} ago`, future: `in ${args[1]}` }[kind] || text;
+    },
+  };
+};
+
+const hasData = (hass, id) => !!hass.states[id] && hass.states[id].state !== 'unavailable';
+
 class WeatherHubLazy extends HTMLElement {
   constructor() {
     super();
@@ -335,7 +356,7 @@ class WeatherHubLazy extends HTMLElement {
   get _active() { return this._onScreen && !document.hidden; }
 
   _missing() {
-    return asArray(this._config.requires).filter((id) => !this._hass.states[id]);
+    return asArray(this._config.requires).filter((id) => !hasData(this._hass, id));
   }
 
   _update() {
@@ -397,7 +418,7 @@ class WeatherHubLazy extends HTMLElement {
   }
 
   _childHass() {
-    const hass = withResources(this._hass);
+    const hass = withRelativeTime(withResources(this._hass));
     if (!this._days) return hass;
     const weather = hass.states[this._config.forecast_entity];
     return { ...hass, states: { ...hass.states, ...forecastStates(this._days, weather) } };
@@ -424,6 +445,7 @@ class WeatherHubLazy extends HTMLElement {
       this.shadowRoot.innerHTML = `<style>:host{display:block}.slot{min-height:${Number(this._config.min_height) || 0}px}
         .slot>*{display:block}</style><div class="slot"></div>`;
       this.shadowRoot.querySelector('.slot').append(child);
+      if (this._config.css) this._addStyle(child);
     } catch (e) {
       if (this._mounting === token) {
         this._failedAt = Date.now();
@@ -432,6 +454,15 @@ class WeatherHubLazy extends HTMLElement {
     } finally {
       if (this._mounting === token) this._mounting = null;
     }
+  }
+
+  // Waits for the card's first draw, which clears anything already in its shadow root.
+  async _addStyle(child) {
+    await child.updateComplete;
+    if (!child.shadowRoot) return;
+    const style = document.createElement('style');
+    style.textContent = this._config.css;
+    child.shadowRoot.append(style);
   }
 
   _unmount() {
@@ -817,7 +848,7 @@ class WeatherHubCard extends HTMLElement {
     }).join('');
     const cards = asArray(config.cards).map((c) => {
       const loaded = typeof customElements !== 'undefined' && !!customElements.get(c.type);
-      const missing = asArray(c.requires).filter((id) => !hass.states[id]);
+      const missing = asArray(c.requires).filter((id) => !hasData(hass, id));
       this._watch(...asArray(c.requires));
       const st = !loaded ? status('bad', 'mdi:close-circle', 'Not loaded')
         : missing.length ? status('warn', 'mdi:timer-sand', 'Waiting for data') : status('good', 'mdi:check-circle', 'Loaded');
@@ -849,5 +880,5 @@ console.info(`%c WEATHER-HUB %c ${VERSION} `, 'background:#0b6bcb;color:#fff', '
 // Exposed for the Node tests.
 globalThis.__weatherHub = {
   scrubCoords, globToRegExp, matchEntities, readAlerts, readValue, toDays, forecastStates, pickForecastType, conditionText,
-  entityName, tidy, shorten, formatState, withResources, VERSION,
+  entityName, tidy, shorten, formatState, withResources, withRelativeTime, VERSION,
 };

@@ -92,6 +92,16 @@ test('cards that expect hass.resources get translations instead of a crash', () 
   assert.equal(hub.withResources(own), own);
 });
 
+test('relative times: filled in only where Home Assistant has no text', () => {
+  const { localize } = hub.withRelativeTime({ localize: (k) => (k === 'known' ? 'Known' : '') });
+  const p = 'ui.components.relative_time.';
+  assert.equal(localize('known'), 'Known');
+  assert.equal(localize('other'), '');
+  assert.equal(localize(`${p}duration.minute`, 'count', 1), '1 minute');
+  assert.equal(localize(`${p}past`, 'time', localize(`${p}duration.minute`, 'count', 5)), '5 minutes ago');
+  assert.equal(localize(`${p}future`, 'time', '2 hours'), 'in 2 hours');
+});
+
 const lazy = (config, hass) => {
   const el = new Lazy();
   el.setConfig(config);

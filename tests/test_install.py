@@ -22,6 +22,37 @@ try:
 except ValueError:
     pass
 
+pack = "homeassistant:\n" + ir.PACKAGES
+assert ir.add_packages("a: 1\n") == "a: 1\n\n" + pack
+assert ir.add_packages(ir.add_packages("a: 1\n")) == ir.add_packages("a: 1\n")
+assert ir.add_packages("homeassistant:\n  name: X\n") == pack + "  name: X\n"
+assert ir.add_packages("#homeassistant:\na: 1\n").endswith(pack), "a commented-out section does not count"
+for odd in ("homeassistant: !include x.yaml\n", "homeassistant:\n  packages: !include_dir_named other\n"):
+    try:
+        ir.add_packages(odd)
+        raise AssertionError("an unknown layout must be refused")
+    except ValueError:
+        pass
+
+rec = "recorder:\n  purge_keep_days: 5 # x\n  exclude:\n    domains:\n      - button\n    entity_globs:\n      # note\n      - sensor.a*\n\nfoo:\n"
+new = ir.add_exclusions(rec)
+assert new.replace("".join(f"      - {g}\n" for g in ir.NOT_RECORDED), "") == rec and new != rec
+assert ir.add_exclusions(new) == new
+other = "recorder:\n  purge_keep_days: 5\nlogbook:\n  exclude:\n    entity_globs:\n      - sensor.a*\n"
+assert ir.add_exclusions(other) == other, "only the recorder's own list may change"
+
+with tempfile.TemporaryDirectory() as tmp:
+    project = os.path.join(tmp, "project")
+    os.makedirs(os.path.join(project, "packages"))
+    source = os.path.join(project, "packages/a.yaml")
+    open(source, "w").write("one")
+    dst = os.path.join(tmp, "packages/a.yaml")
+    assert ir.copy_packages(project, tmp, "1") == [(dst, None)]
+    assert ir.copy_packages(project, tmp, "2") == []
+    open(source, "w").write("two")
+    assert ir.copy_packages(project, tmp, "3") == [(dst, dst + ".bak-3")]
+    assert open(dst + ".bak-3").read() == "one" and open(dst).read() == "two"
+
 data = {"data": {"items": [{"id": "a", "type": "module", "url": "/local/x.js"}]}}
 assert ir.add_resource(data, ir.CARD + "?v=1") is True
 assert ir.add_resource(data, ir.CARD + "?v=1") is False

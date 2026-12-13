@@ -29,7 +29,7 @@ retry() {
 }
 
 install() {
-  COPYFILE_DISABLE=1 tar -czf - "$CARD" dashboards/weather-hub.yaml scripts/install_remote.py |
+  COPYFILE_DISABLE=1 tar -czf - "$CARD" dashboards/weather-hub.yaml packages scripts/install_remote.py |
     remote "set -e; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; tar -xzf - -C \"\$d\"
       sudo -n python3 \"\$d/scripts/install_remote.py\" \"\$d\" '$HA_CONFIG_DIR' '$CONTAINER' '$VERSION'"
 }
