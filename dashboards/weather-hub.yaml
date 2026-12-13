@@ -839,6 +839,12 @@ views:
             grid_options: {columns: full}
             card: {type: custom:flightradar-flight-card, entities: [{entity_id: sensor.flightradar24_current_in_area, title: In the area}]}
           - type: custom:weather-hub-lazy
+            throttle: 15
+            heavy: true
+            min_height: 300
+            grid_options: {columns: full}
+            card: {type: custom:flightradar24-tracking-card, entity: sensor.outside_flightradar24_additional_tracked}
+          - type: custom:weather-hub-lazy
             grid_options: {columns: full}
             requires: [sensor.nearest_plane, sensor.nearest_plane_route]
             title: Skywatch
@@ -918,6 +924,7 @@ views:
               - {name: Flightradar Flight, type: flightradar-flight-card, view: Aviation}
               - {name: Flightradar24, type: flightradar24-card, view: Aviation}
               - {name: Flightradar24 Radar, type: flightradar24-radar-card, view: Aviation}
+              - {name: Flightradar24 Tracking, type: flightradar24-tracking-card, view: Aviation}
               - {name: Hourly Weather, type: hourly-weather, view: Overview}
               - {name: Lightning Detector, type: lightning-detector-card, requires: [sensor.current_ringset], view: Stations}
               - {name: Lunar Phase, type: lunar-phase-card, view: Night sky}

@@ -6,7 +6,7 @@ Every weather, sky and flight plugin that Weather Hub is set up for, as installe
 |---|---|
 | Integrations on the dashboard | 29 |
 | Integrations recognised but not active | 8 |
-| Cards on the dashboard | 27 |
+| Cards on the dashboard | 28 |
 | Cards waiting for a sensor | 3 |
 
 ## Integrations
@@ -75,6 +75,7 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 | [Flightradar Flight](https://github.com/plckr/flightradar-flight-card) | `custom:flightradar-flight-card` | Aviation |
 | [Flightradar24](https://github.com/AlexandrErohin/home-assistant-flightradar24) | `custom:flightradar24-card` | Aviation |
 | [Flightradar24 Radar](https://github.com/Springvar/home-assistant-flightradar24-card) | `custom:flightradar24-radar-card` | Aviation |
+| [Flightradar24 Tracking](https://github.com/AlexandrErohin/home-assistant-flightradar24) | `custom:flightradar24-tracking-card` | Aviation |
 | [Hourly Weather](https://github.com/decompil3d/lovelace-hourly-weather) | `custom:hourly-weather` | Overview |
 | [Lunar Phase](https://github.com/ngocjohn/lunar-phase-card) | `custom:lunar-phase-card` | Night sky |
 | [Mini Graph](https://github.com/kalkih/mini-graph-card) | `custom:mini-graph-card` | Air & UV, Stations |
@@ -94,7 +95,7 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 | [Weather Station](https://github.com/chriguschneider/weather-station-card) | `custom:weather-station-card` | Weather cards |
 | [World Time](https://github.com/korova-sq/world-time-card) | `custom:world-time-card` | Weather cards |
 
-The Flightradar24 and Weather Alerts cards come with their integrations, so they need no separate install.
+The Flightradar24, Flightradar24 Tracking and Weather Alerts cards come with their integrations, so they need no separate install.
 
 ### Waiting for a sensor
 
@@ -105,12 +106,6 @@ These are installed and placed on the dashboard, but the sensor they read does n
 | [Lightning Detector](https://github.com/ironsheep/lovelace-lightning-detector-card) | `custom:lightning-detector-card` | `sensor.current_ringset` | Stations |
 | [Skywatch](https://github.com/0xwilko/skywatch-card) | `custom:skywatch-card` | `sensor.nearest_plane`, `sensor.nearest_plane_route` | Aviation |
 | [Sunset Predictor](https://github.com/mishasyrbu/sunset-predictor-card) | `custom:sunset-predictor-card` | `sensor.sunset_prediction` | Sun & solar |
-
-### Installed but not on the dashboard
-
-| Card | Type | Why |
-|---|---|---|
-| [Flightradar24 Tracking](https://github.com/AlexandrErohin/home-assistant-flightradar24) | `custom:flightradar24-tracking-card` | Comes with the Flightradar24 integration; not added yet |
 
 ## Adding another plugin
 

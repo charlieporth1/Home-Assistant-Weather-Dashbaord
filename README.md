@@ -1,12 +1,12 @@
 # Weather Hub: one Home Assistant dashboard for every weather plugin
 
-A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 12 views, 30 cards and 29 integrations with data.
+A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 12 views, 31 cards and 29 integrations with data.
 
 Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weather Hub** in the sidebar.
 
 ## Features
 
-- **Uses the cards you already installed.** 30 weather, sky and flight cards are set up with your own entities. See [Plugins.md](Plugins.md) for the full list.
+- **Uses the cards you already installed.** 31 weather, sky and flight cards are set up with your own entities. See [Plugins.md](Plugins.md) for the full list.
 - **Finds entities by itself.** Lists are filled from the entity registry by integration, so a new sensor from a known integration appears without editing anything.
 - **Compares sources.** Google Weather, NWS, OpenWeatherMap and a nearby station are shown side by side with the range between them.
 - **Two places.** Home and a second home.
