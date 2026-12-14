@@ -28,6 +28,8 @@ also I want you to deploy these changes and the port to the server
 
 can you add uv indicaters to both fishing dashboards, and wind direction
 
+ can you add the addinal plugins in added
+
 ## 
 # agy   --dangerously-skip-permissions
 claude --resume f4752d48-2501-4b31-bc1e-0ae32efdcbf7
