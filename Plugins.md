@@ -1,12 +1,12 @@
 # Supported Plugins
 
-Every weather, sky and flight plugin that Weather Hub is set up for, as installed on the server on 2026-12-13 (Home Assistant 2026.12.0). The **Coverage** view in the dashboard shows their live status.
+Every weather, sky and flight plugin that Weather Hub is set up for, as installed on the server on 2026-12-14 (Home Assistant 2026.12.0). The **Coverage** view in the dashboard shows their live status.
 
 | | Count |
 |---|---|
-| Integrations on the dashboard | 29 |
-| Integrations recognised but not active | 9 |
-| Cards on the dashboard | 30 |
+| Integrations on the dashboard | 32 |
+| Integrations recognised but not active | 6 |
+| Cards on the dashboard | 46 |
 | Cards waiting for a sensor | 1 |
 
 ## Integrations
@@ -19,6 +19,7 @@ Every weather, sky and flight plugin that Weather Hub is set up for, as installe
 | Ambient Weather Network | `ambient_network` | [Built in](https://www.home-assistant.io/integrations/ambient_network/) | Stations |
 | AstroWeather | `astroweather` | [Custom](https://github.com/mawinkler/astroweather) | Night sky |
 | Aurora | `aurora` | [Built in](https://www.home-assistant.io/integrations/aurora/) | Night sky |
+| Blitzortung | `blitzortung` | [Custom](https://github.com/mrk-its/homeassistant-blitzortung) | Stations |
 | Electricity Maps | `co2signal` | [Built in](https://www.home-assistant.io/integrations/co2signal/) | Air & UV |
 | FAA Delays | `faa_delays` | [Built in](https://www.home-assistant.io/integrations/faa_delays/) | Aviation |
 | Fishing Assistant | `fishing_assistant` | [Custom](https://github.com/bairnhard/fishing_assistant) | Fishing |
@@ -32,12 +33,14 @@ Every weather, sky and flight plugin that Weather Hub is set up for, as installe
 | ISS | `iss` | [Built in](https://www.home-assistant.io/integrations/iss/) | Night sky |
 | Lunar Phase | `lunar_phase` | [Custom](https://github.com/ngocjohn/lunar-phase) | Night sky |
 | Moon | `moon` | [Built in](https://www.home-assistant.io/integrations/moon/) | Night sky |
+| NASA Astronomy | `nasa_astronomy` | [Custom](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | Night sky, Space |
 | National Weather Service | `nws` | [Built in](https://www.home-assistant.io/integrations/nws/) | Overview, Forecasts |
 | NEO Watcher | `neo_watcher` | [Custom](https://github.com/danq8/neo_watcher) | Night sky |
 | NOAA Space Weather | `noaa_space_weather` | [Custom](https://github.com/tcarwash/home-assistant_noaa-space-weather) | Night sky |
 | NWS Alerts | `nws_alerts` | [Custom](https://github.com/finity69x2/nws_alerts) | Alerts |
 | OpenUV | `openuv` | [Built in](https://www.home-assistant.io/integrations/openuv/) | Air & UV |
 | OpenWeatherMap | `openweathermap` | [Built in](https://www.home-assistant.io/integrations/openweathermap/) | Overview, Forecasts |
+| Satellite Tracker | `satellitetracker` | [Custom](https://github.com/djtimca/hasatellitetracker) | Space |
 | Season | `season` | [Built in](https://www.home-assistant.io/integrations/season/) | Sun & solar |
 | Solstice Season | `solstice_season` | [Custom](https://github.com/moerk-o/ha-solstice_season) | Sun & solar |
 | Sun | `sun` | [Built in](https://www.home-assistant.io/integrations/sun/) | Sun & solar |
@@ -54,11 +57,8 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 | Integration | Domain | Source | Status |
 |---|---|---|---|
 | AccuWeather | `accuweather` | [Built in](https://www.home-assistant.io/integrations/accuweather/) | Disabled in Settings |
-| Blitzortung | `blitzortung` | [Custom](https://github.com/mrk-its/homeassistant-blitzortung) | Installed but not set up |
 | Climate Advisor | `climate_advisor` | [Custom](https://github.com/gunkl/ClimateAdvisor) | Installed but not set up |
-| NASA Astronomy | `nasa_astronomy` | [Custom](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | Installed but not set up |
 | NWS SPC Outlook | `nws_spc_outlook` | [Custom](https://github.com/sedward5/nws_spc_outlook) | Installed but not set up |
-| Satellite Tracker | `satellitetracker` | [Custom](https://github.com/djtimca/hasatellitetracker) | Installed but not set up |
 | Weather.com | `weatherdotcom` | [Custom](https://github.com/jaydeethree/Home-Assistant-weatherdotcom) | Installed but not set up |
 | WeatherFlow Forecast | `weatherflow_forecast` | [Custom](https://github.com/briis/weatherflow_forecast) | Installed but not set up |
 | WeatherXM | `weatherxm` | [Custom](https://github.com/elboletaire/ha-weatherxm) | Installed but not set up |
@@ -69,6 +69,21 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 |---|---|---|
 | [Air Visual](https://github.com/dnguyen800/air-visual-card) | `custom:air-visual-card` | Air & UV |
 | [AlertTicker](https://github.com/djdevil/AlertTicker-Card) | `custom:alert-ticker-card` | Overview |
+| [Astronomy: Deep Sky Tonight](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:dso-tonight-table-card` | Night sky |
+| [Astronomy: Earth Observation](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:earth-observation-card` | Space |
+| [Astronomy: Horizon](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:astro-horizon-card` | Night sky |
+| [Astronomy: Horizon Panorama](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:dso-panorama-card` | Night sky |
+| [Astronomy: ISS Tracker](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:iss-tracker-card` | Space |
+| [Astronomy: Lunar](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:astro-lunar-card` | Night sky |
+| [Astronomy: NEO Threat](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:neo-threat-card` | Space |
+| [Astronomy: Night Sky Highlights](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:night-sky-highlights-card` | Night sky |
+| [Astronomy: Night Sky Highlights 2](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:night-sky-highlights-2-card` | Night sky |
+| [Astronomy: Picture of the Day](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:apod-card` | Space |
+| [Astronomy: Rocket Launch](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:rocket-launch-card` | Space |
+| [Astronomy: Sky Dome](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:dso-dome-card` | Night sky |
+| [Astronomy: Sky Map](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:dso-yard-map-card` | Night sky |
+| [Astronomy: Solar Activity](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:solar-activity-card` | Space |
+| [Astronomy: Solar System](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:solar-system-card` | Space |
 | [AstroWeather](https://github.com/mawinkler/astroweather-card) | `custom:astroweather-card` | Night sky |
 | [Aurora Weather](https://github.com/Nordranei/Aurora-Weather-Card) | `custom:aurora-weather-card` | Night sky |
 | [Barometric Pressure](https://github.com/VitisEK/barometric-pressure-card) | `custom:barometric-pressure-card` | Stations |
@@ -78,6 +93,7 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 | [Flightradar24 Radar](https://github.com/Springvar/home-assistant-flightradar24-card) | `custom:flightradar24-radar-card` | Aviation |
 | [Flightradar24 Tracking](https://github.com/AlexandrErohin/home-assistant-flightradar24) | `custom:flightradar24-tracking-card` | Aviation |
 | [Hourly Weather](https://github.com/decompil3d/lovelace-hourly-weather) | `custom:hourly-weather` | Overview |
+| [Lightning Detector](https://github.com/ironsheep/lovelace-lightning-detector-card) | `custom:lightning-detector-card` | Stations |
 | [Lunar Phase](https://github.com/ngocjohn/lunar-phase-card) | `custom:lunar-phase-card` | Night sky |
 | [Mini Graph](https://github.com/kalkih/mini-graph-card) | `custom:mini-graph-card` | Air & UV, Stations |
 | [NWS Alert](https://github.com/sxdjt/ha-nws-alert-card) | `custom:nws-alert-card` | Alerts |
@@ -100,15 +116,17 @@ These provide no data yet. Once one is set up, Coverage counts its entities, but
 
 The Flightradar24, Flightradar24 Tracking and Weather Alerts cards come with their integrations, so they need no separate install.
 
-Skywatch and Sunset Predictor read sensors from this project's `packages/` folder. The sunset score is a local estimate, not sunset-predictor.com's.
+The 16 Astronomy cards are one download, Astronomy Cards. They read the NASA Astronomy integration, which Home Assistant lists as Astronomy Space Suite.
+
+Skywatch, Sunset Predictor and Lightning Detector read sensors from this project's `packages/` folder. The sunset score is a local estimate, not sunset-predictor.com's.
 
 ### Waiting for a sensor
 
-The sensor exists, but stays unavailable until Blitzortung is set up. See [README](README.md#lightning).
+The sensor appears once **Observing** is turned on in the NASA Astronomy integration. See [README](README.md#observation-planner).
 
 | Card | Type | Needs | Shown in |
 |---|---|---|---|
-| [Lightning Detector](https://github.com/ironsheep/lovelace-lightning-detector-card) | `custom:lightning-detector-card` | `sensor.current_ringset` | Stations |
+| [Astronomy: Observation Planner](https://github.com/snfx-johaver/home-assistant-astronomy-suite) | `custom:observation-planner-card` | `sensor.astronomy_space_suite_observing_score` | Night sky |
 
 ## Adding another plugin
 

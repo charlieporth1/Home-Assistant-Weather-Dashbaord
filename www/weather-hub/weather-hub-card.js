@@ -8,7 +8,7 @@
  *
  * No network requests of its own: everything comes from Home Assistant.
  */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -462,9 +462,10 @@ class WeatherHubLazy extends HTMLElement {
   async _addStyle(child) {
     await child.updateComplete;
     if (!child.shadowRoot) return;
-    const style = document.createElement('style');
-    style.textContent = this._config.css;
-    child.shadowRoot.append(style);
+    // A shared sheet, not a <style> element: cards that rewrite their HTML on every update would remove that.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(this._config.css);
+    child.shadowRoot.adoptedStyleSheets = [...child.shadowRoot.adoptedStyleSheets, sheet];
   }
 
   _unmount() {

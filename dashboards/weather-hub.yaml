@@ -696,6 +696,69 @@ views:
               - {name: NOAA Space Weather, platform: noaa_space_weather}
               - {name: Space station, platform: iss}
       - type: grid
+        cards:
+          - {type: heading, heading: Visible tonight, icon: mdi:star-face}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 300
+            grid_options: {columns: full}
+            card: {type: custom:night-sky-highlights-2-card, title: Highlights by score}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 500
+            grid_options: {columns: full}
+            # Hidden: the home's coordinates, and planet times that this integration gives in UTC but the card shows as local.
+            css: "span:has(> ha-icon[icon='mdi:map-marker-outline']), .nsh-planet-vis { display: none }"
+            card: {type: custom:night-sky-highlights-card, title: Planets and events}
+      - type: grid
+        cards:
+          - {type: heading, heading: Deep-sky objects, icon: mdi:creation-outline}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:dso-tonight-table-card, title: Best tonight}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 120
+            grid_options: {columns: full}
+            requires: [sensor.astronomy_space_suite_observing_score]
+            title: Observation Planner
+            hint: Turn on Observing under Settings, Devices & services, Astronomy Space Suite, Configure.
+            card: {type: custom:observation-planner-card, title: Observation Planner}
+          - {type: heading, heading: Sun path, icon: mdi:sun-angle-outline}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 250
+            grid_options: {columns: full}
+            card: {type: custom:astro-horizon-card, title: Sun path}
+      - type: grid
+        cards:
+          - {type: heading, heading: Where to look, icon: mdi:compass-outline}
+          # show_house_map stays off: it would load map tiles of the home's exact position from an outside service.
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:dso-yard-map-card, title: Sky map, show_house_map: false}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 60
+            min_height: 350
+            grid_options: {columns: full}
+            card: {type: custom:dso-dome-card, title: Sky dome}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 200
+            grid_options: {columns: full}
+            card: {type: custom:dso-panorama-card, title: Horizon panorama}
+          - {type: heading, heading: Moon phase, icon: mdi:moon-waxing-crescent}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 350
+            grid_options: {columns: full}
+            card: {type: custom:astro-lunar-card, title: Moon phase}
+      - type: grid
         column_span: 3
         cards:
           - type: custom:weather-hub-card
@@ -715,6 +778,87 @@ views:
             limit: 8
             grid_options: {columns: full}
             groups: [{name: NEO Watcher, platform: neo_watcher}]
+
+  # ---------------------------------------------------------------------- Space
+  - title: Space
+    path: space
+    icon: mdi:rocket-launch-outline
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - {type: heading, heading: Picture of the day, icon: mdi:image-area}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 500
+            grid_options: {columns: full}
+            card: {type: custom:apod-card, entity: sensor.astronomy_space_suite_apod}
+      - type: grid
+        cards:
+          - {type: heading, heading: Earth and Sun from space, icon: mdi:earth}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 60
+            min_height: 500
+            grid_options: {columns: full}
+            card: {type: custom:earth-observation-card, title: Live images}
+      - type: grid
+        cards:
+          - {type: heading, heading: Rocket launches, icon: mdi:rocket-launch}
+          - type: custom:weather-hub-lazy
+            throttle: 30
+            min_height: 500
+            grid_options: {columns: full}
+            card: {type: custom:rocket-launch-card, entity_prefix: sensor.astronomy_space_suite_rocket_launch}
+      - type: grid
+        cards:
+          - {type: heading, heading: Space station, icon: mdi:space-station}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 15
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:iss-tracker-card, entity: sensor.astronomy_space_suite_iss_position}
+          - {type: heading, heading: Planets now, icon: mdi:orbit}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 60
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:solar-system-card, show_jupiter: true, show_saturn: true, show_uranus: true, show_neptune: true}
+      - type: grid
+        cards:
+          - {type: heading, heading: Sun activity, icon: mdi:sun-wireless}
+          - type: custom:weather-hub-lazy
+            heavy: true
+            throttle: 60
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:solar-activity-card, cme_entity: sensor.astronomy_space_suite_coronal_mass_ejections, flare_entity: sensor.astronomy_space_suite_solar_flares, storm_entity: sensor.astronomy_space_suite_geomagnetic_storms, kp_entity: sensor.astronomy_space_suite_planetary_kp_index, sdo_entity: camera.astronomy_space_suite_sdo_sun, soho_entity: camera.astronomy_space_suite_soho_sun}
+      - type: grid
+        cards:
+          - {type: heading, heading: Near-Earth objects, icon: mdi:meteor}
+          - type: custom:weather-hub-lazy
+            throttle: 60
+            min_height: 400
+            grid_options: {columns: full}
+            card: {type: custom:neo-threat-card, entity: sensor.astronomy_space_suite_neo_count_today, largest_entity: sensor.astronomy_space_suite_largest_neo}
+      - type: grid
+        column_span: 3
+        cards:
+          - {type: heading, heading: All readings, icon: mdi:format-list-bulleted}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Satellites and astronomy
+            icon: mdi:satellite-variant
+            limit: 8
+            grid_options: {columns: full}
+            groups:
+              - {name: Satellite Tracker, platform: satellitetracker}
+              - {name: Space, platform: nasa_astronomy, within: ["sensor.astronomy_space_suite_*"]}
+              - {name: "Sun, Moon and planets (clock times are UTC)", platform: nasa_astronomy, within: ["sensor.nasa_astronomy_ephemeris_*"]}
+              - {name: Deep-sky objects, platform: nasa_astronomy, within: ["sensor.nasa_astronomy_deepsky_*"]}
 
   # -------------------------------------------------------------- Solar system
   - title: Solar system
@@ -882,10 +1026,17 @@ views:
             grid_options: {columns: full}
             requires: [sensor.current_ringset]
             title: Lightning Detector
-            hint: Add the Blitzortung integration under Settings, Devices & services, and let blitzortung.ha.sed.pl through your DNS filter (Pi-hole).
+            hint: The lightning server is not reachable, or Blitzortung is not set up. Check it under Settings, Devices & services, and let blitzortung.ha.sed.pl through your DNS filter (Pi-hole).
             # Blitzortung does not report strike strength, so the card's "max power" lines are hidden.
             css: ".interp-text { display: none }"
             card: {type: custom:lightning-detector-card, entity: sensor.current_ringset}
+          - type: custom:weather-hub-card
+            mode: entities
+            title: Lightning by place
+            icon: mdi:map-marker-radius
+            grid_options: {columns: full}
+            # Single strikes (geo_location) are left out; there can be hundreds in a storm.
+            groups: [{name: Blitzortung, platform: blitzortung, exclude: "geo_location.*"}]
       - type: grid
         cards:
           - {type: heading, heading: Temperature trend, icon: mdi:thermometer-lines}
@@ -1003,6 +1154,7 @@ views:
               - {name: Ambient Weather Network, platform: ambient_network, view: Stations}
               - {name: AstroWeather, platform: astroweather, view: Night sky}
               - {name: Aurora, platform: aurora, view: Night sky}
+              - {name: Blitzortung, platform: blitzortung, view: Stations}
               - {name: Electricity Maps, platform: co2signal, view: Air & UV}
               - {name: FAA Delays, platform: faa_delays, view: Aviation}
               - {name: Fishing Assistant, platform: fishing_assistant, view: Fishing}
@@ -1016,12 +1168,14 @@ views:
               - {name: ISS, platform: iss, view: Night sky}
               - {name: Lunar Phase, platform: lunar_phase, view: Night sky}
               - {name: Moon, platform: moon, view: Night sky}
+              - {name: NASA Astronomy, platform: nasa_astronomy, view: "Night sky, Space"}
               - {name: National Weather Service, platform: nws, view: "Overview, Forecasts"}
               - {name: NEO Watcher, platform: neo_watcher, view: Night sky}
               - {name: NOAA Space Weather, platform: noaa_space_weather, view: Night sky}
               - {name: NWS Alerts, platform: nws_alerts, view: Alerts}
               - {name: OpenUV, platform: openuv, view: Air & UV}
               - {name: OpenWeatherMap, platform: openweathermap, view: "Overview, Forecasts"}
+              - {name: Satellite Tracker, platform: satellitetracker, view: Space}
               - {name: Season, platform: season, view: Sun & solar}
               - {name: Solstice Season, platform: solstice_season, view: Sun & solar}
               - {name: Sun, platform: sun, view: Sun & solar}
@@ -1029,17 +1183,30 @@ views:
               - {name: Weather Alerts, platform: weatheralerts, view: Alerts}
               - {name: Windy Webcams, platform: windy_webcams, view: Radar & webcams}
               - {name: AccuWeather, platform: accuweather, inactive: Disabled in Settings}
-              - {name: Blitzortung, platform: blitzortung, inactive: Installed but not set up}
               - {name: Climate Advisor, platform: climate_advisor, inactive: Installed but not set up}
-              - {name: NASA Astronomy, platform: nasa_astronomy, inactive: Installed but not set up}
               - {name: NWS SPC Outlook, platform: nws_spc_outlook, inactive: Installed but not set up}
-              - {name: Satellite Tracker, platform: satellitetracker, inactive: Installed but not set up}
               - {name: Weather.com, platform: weatherdotcom, inactive: Installed but not set up}
               - {name: WeatherFlow Forecast, platform: weatherflow_forecast, inactive: Installed but not set up}
               - {name: WeatherXM, platform: weatherxm, inactive: Installed but not set up}
             cards:
               - {name: Air Visual, type: air-visual-card, view: Air & UV}
               - {name: AlertTicker, type: alert-ticker-card, view: Overview}
+              - {name: "Astronomy: Deep Sky Tonight", type: dso-tonight-table-card, view: Night sky}
+              - {name: "Astronomy: Earth Observation", type: earth-observation-card, view: Space}
+              - {name: "Astronomy: Horizon", type: astro-horizon-card, view: Night sky}
+              - {name: "Astronomy: Horizon Panorama", type: dso-panorama-card, view: Night sky}
+              - {name: "Astronomy: ISS Tracker", type: iss-tracker-card, view: Space}
+              - {name: "Astronomy: Lunar", type: astro-lunar-card, view: Night sky}
+              - {name: "Astronomy: NEO Threat", type: neo-threat-card, view: Space}
+              - {name: "Astronomy: Night Sky Highlights", type: night-sky-highlights-card, view: Night sky}
+              - {name: "Astronomy: Night Sky Highlights 2", type: night-sky-highlights-2-card, view: Night sky}
+              - {name: "Astronomy: Observation Planner", type: observation-planner-card, requires: [sensor.astronomy_space_suite_observing_score], view: Night sky}
+              - {name: "Astronomy: Picture of the Day", type: apod-card, view: Space}
+              - {name: "Astronomy: Rocket Launch", type: rocket-launch-card, view: Space}
+              - {name: "Astronomy: Sky Dome", type: dso-dome-card, view: Night sky}
+              - {name: "Astronomy: Sky Map", type: dso-yard-map-card, view: Night sky}
+              - {name: "Astronomy: Solar Activity", type: solar-activity-card, view: Space}
+              - {name: "Astronomy: Solar System", type: solar-system-card, view: Space}
               - {name: AstroWeather, type: astroweather-card, view: Night sky}
               - {name: Aurora Weather, type: aurora-weather-card, view: Night sky}
               - {name: Barometric Pressure, type: barometric-pressure-card, view: Stations}

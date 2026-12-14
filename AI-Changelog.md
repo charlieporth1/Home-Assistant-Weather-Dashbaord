@@ -82,3 +82,16 @@ Changes made to this project with AI assistance (Claude Code).
 - Wrote out the second weather alerts card in the dashboard file, which stops two duplicate key warnings in the Home Assistant log.
 - **Testing:** card and installer tests pass. Rendered in a local Home Assistant at desktop and phone widths, light and dark, with a copy of the recorded weather and made-up forecasts.
 - **Deployed** to the server on 2026-12-13 with one restart for both dashboards. The live page was not viewed while signed in.
+
+## 1.5.0 (2026-12-14): Blitzortung, NASA Astronomy, Satellite Tracker and Astronomy Cards
+
+**Request:** Add the additional plugins that were installed.
+
+- New **Space** view: picture of the day, Earth and Sun images, rocket launches, ISS map, solar activity, near-Earth objects, planet positions and satellites overhead.
+- **Night sky** gained what is visible tonight, deep-sky objects, sky maps, and sun and moon paths. **Stations** gained lightning by place.
+- All 16 Astronomy cards are placed. Observation Planner waits until the observing forecast is turned on in the integration.
+- **Lightning fix:** Blitzortung now watches several places, and each strike reports its distance from the place that saw it. The rings used that number, so a strike far away could have appeared overhead at home. They now measure from home and count each strike once.
+- One astronomy card printed the home's coordinates and showed UTC times as local. Both are hidden. The wrapper's `css` option now also works on cards that rebuild themselves on every update.
+- Coverage and Plugins.md list the new integrations and cards.
+- **Testing:** card and installer tests pass. Rendered in a local Home Assistant at desktop and phone widths with a copy of the server's readings. Lightning was tested with simulated strikes only.
+- **Deployed** to the server on 2026-12-14 with one restart. The live page was not viewed while signed in.

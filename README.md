@@ -1,12 +1,12 @@
 # Weather Hub: one Home Assistant dashboard for every weather plugin
 
-A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 13 views, 31 cards and 29 integrations with data.
+A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 14 views, 47 cards and 32 integrations.
 
 Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weather Hub** in the sidebar.
 
 ## Features
 
-- **Uses the cards you already installed.** 31 weather, sky and flight cards are set up with your own entities. See [Plugins.md](Plugins.md) for the full list.
+- **Uses the cards you already installed.** 47 weather, sky and flight cards are set up with your own entities. See [Plugins.md](Plugins.md) for the full list.
 - **Finds entities by itself.** Lists are filled from the entity registry by integration, so a new sensor from a known integration appears without editing anything.
 - **Compares sources.** Google Weather, NWS, OpenWeatherMap and a nearby station are shown side by side with the range between them.
 - **Two places.** Home and a second home.
@@ -19,7 +19,7 @@ Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weathe
 
 ```text
 ha-weather-dashbaord/
-├── dashboards/weather-hub.yaml            # the dashboard (13 views)
+├── dashboards/weather-hub.yaml            # the dashboard (14 views)
 ├── www/weather-hub/weather-hub-card.js    # hub card and lazy wrapper, no dependencies
 ├── packages/skywatch.yaml                 # nearest plane (third-party, MIT)
 ├── packages/weather_hub.yaml              # lightning rings and sunset estimate
@@ -44,10 +44,11 @@ ha-weather-dashbaord/
 | Alerts | NWS Alerts, Weather Alerts, GDACS |
 | Air & UV | AirVisual, Google Air Quality, Google AQI, OpenUV, Electricity Maps |
 | Sun & solar | Forecast.Solar, sun position, seasons, sunset estimate |
-| Night sky | AstroWeather, Moon, Aurora, space weather, ISS, near-Earth objects |
+| Night sky | AstroWeather, Moon, Aurora, space weather, ISS, near-Earth objects, planets and deep-sky objects visible tonight, sky maps, sun and moon paths |
+| Space | Astronomy Picture of the Day, Earth and Sun images, rocket launches, ISS map, solar activity, near-Earth objects, planet positions, satellites overhead |
 | Solar system | Planetary Solar System card |
 | Fishing | 7-day score for every fish and best hours, hour-by-hour chart for past and future days, weather, sun and moon times, score history, fishing alerts |
-| Stations | Neighbourhood stations, barometer, lightning, indoor climate, all service readings |
+| Stations | Neighbourhood stations, barometer, lightning near home and by place, indoor climate, all service readings |
 | Aviation | Flightradar24 cards, nearest plane, FAA delays |
 | Coverage | Status of every integration and card |
 
@@ -57,7 +58,7 @@ ha-weather-dashbaord/
 |---|---|---|
 | Skywatch | `sensor.nearest_plane`, `sensor.nearest_plane_route` | adsb.fi and adsbdb.com, no account needed |
 | Sunset Predictor | `sensor.sunset_prediction` | Estimated here from your AstroWeather cloud forecast and weather entity |
-| Lightning Detector | `sensor.current_ringset` | Blitzortung lightning network, **needs the setup below** |
+| Lightning Detector | `sensor.current_ringset` | Blitzortung lightning network, see [Lightning](#lightning) |
 
 - **Planes:** your home position is rounded to 0.1° (about 7 miles) before it is sent to adsb.fi. Distances are worked out locally from the exact position.
 - **Sunset:** the score is a rule of thumb: mid and high cloud help, low cloud and rain hurt. It is not sunset-predictor.com's score, which needs an account with them.
@@ -65,15 +66,21 @@ ha-weather-dashbaord/
 ### Lightning
 
 1. If a DNS filter such as Pi-hole blocks `blitzortung.ha.sed.pl`, allow it. On the server a Pi-hole rule blocks all `.pl` addresses; this one name is allowed since 2026-12-13.
-2. Go to **Settings → Devices & services → Add integration → Blitzortung** and choose your home zone.
+2. Go to **Settings → Devices & services → Add integration → Blitzortung** and choose your home zone. You can add more places.
 
-Until both are done the card says it is waiting for data. `binary_sensor.lightning_server_reachable` checks the address, because a blocked one would otherwise look like "no lightning".
+Both are done on the server. The rings always measure from home: a strike near another place counts only if it is within 60 miles of home, and one seen from two places counts once. **Lightning by place** under the card lists every place.
+
+If the server cannot be reached, the card says it is waiting for data. `binary_sensor.lightning_server_reachable` checks the address, because a blocked one would otherwise look like "no lightning".
 
 Strikes come from a volunteer network, not a sensor at home, and carry no strength, so the card's power reading is hidden. Do not rely on it for safety.
 
+### Observation Planner
+
+This card stays empty until you turn on the observing forecast under **Settings → Devices & services → Astronomy Space Suite → Configure → Observing conditions**. It is off by default. Turning it on makes the integration download an observing forecast for your location from Open-Meteo.
+
 ### Not set up
 
-AccuWeather is disabled in Settings. Blitzortung needs the steps above. Climate Advisor, NASA Astronomy, NWS SPC Outlook, Satellite Tracker, Weather.com, WeatherFlow Forecast and WeatherXM are installed but not set up. Once one is set up, the Coverage view counts its entities; add it to a view to see them.
+AccuWeather is disabled in Settings. Climate Advisor, NWS SPC Outlook, Weather.com, WeatherFlow Forecast and WeatherXM are installed but not set up. Once one is set up, the Coverage view counts its entities; add it to a view to see them.
 
 ## Why the tab should not freeze
 
@@ -84,7 +91,7 @@ Home Assistant sends every card an update whenever any entity changes, and this 
 - Cards marked `heavy` are removed 10 seconds after they scroll away, or after a minute in a hidden tab.
 - A card that fails to load is retried once a minute, not on every update.
 - The hub card redraws only when an entity it shows has changed.
-- Content is spread over 13 views instead of one long page.
+- Content is spread over 14 views instead of one long page.
 
 ## Card Configuration
 
@@ -218,6 +225,7 @@ Your other dashboards, including the earlier Weather one, are not touched.
 These come from the third-party cards and integrations:
 
 - **Fishing Assistant** uses air temperature in place of water temperature, so scores sit near 0 in a cold winter. They say nothing about ice fishing or ice safety. It downloads weather separately for every fish and some downloads time out; those fish show dashes until a later update (it tries every 30 minutes).
+- **NASA Astronomy** gives planet rise, set and visibility times in UTC. One of its cards shows them as local time, so the dashboard hides them there; the full list on the Space view says they are UTC. The same card prints the home's coordinates, which are hidden too.
 - **Lightning Detector** needs time texts Home Assistant has removed. The wrapper supplies them in English.
 - **Simple Weather** crashes on current Home Assistant versions. The wrapper works around it. The card also labels pressure "hPa" whatever the unit, so pressure is left out.
 - **UV Risk** downloads part of its code from unpkg.com, so it needs internet access.

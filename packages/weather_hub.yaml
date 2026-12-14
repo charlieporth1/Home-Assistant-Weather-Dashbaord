@@ -35,13 +35,19 @@ template:
         {{ is_state('binary_sensor.lightning_server_reachable', 'on')
            and integration_entities('blitzortung') | select('match', '^sensor\\.')
            | map('states') | reject('in', ['unavailable', 'unknown']) | list | count > 0 }}
-      # [seconds since 1970, distance in miles] of every strike Blitzortung holds, oldest first
+      # [seconds since 1970, miles from home] of every strike inside the rings, oldest first. Blitzortung
+      # may watch several places, and its own distance is from whichever place saw the strike, so the
+      # distance from home is worked out here. Places that overlap report the same strike twice.
       strikes: >-
-        {%- set ns = namespace(l=[]) -%}
+        {%- set ns = namespace(l=[], seen=[]) -%}
         {%- for s in states.geo_location if s.attributes.get('source') == 'blitzortung'
-              and s.attributes.get('publication_date') and is_number(s.state) -%}
-          {%- set miles = s.state | float / (1.609344 if s.attributes.get('unit_of_measurement') == 'km' else 1) -%}
-          {%- set ns.l = ns.l + [[as_timestamp(s.attributes.publication_date) | round(0) | int, miles | round(1)]] -%}
+              and s.attributes.get('publication_date') and s.attributes.publication_date not in ns.seen -%}
+          {%- set ns.seen = ns.seen + [s.attributes.publication_date] -%}
+          {%- set d = distance(s) -%}
+          {%- set miles = d / (1.609344 if s.attributes.get('unit_of_measurement') == 'km' else 1) if d is number else none -%}
+          {%- if miles is not none and miles < edges[-1] -%}
+            {%- set ns.l = ns.l + [[as_timestamp(s.attributes.publication_date) | round(0) | int, miles | round(1)]] -%}
+          {%- endif -%}
         {%- endfor -%}
         {{ ns.l | sort }}
       now_ts: "{{ now().timestamp() | int }}"
