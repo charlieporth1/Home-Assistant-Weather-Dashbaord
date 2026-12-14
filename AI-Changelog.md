@@ -71,3 +71,14 @@ Changes made to this project with AI assistance (Claude Code).
 - Repeats Fishing Assistant's hourly formula, which it uses but does not publish. Nothing is sent to a new service.
 - **Testing:** hourly scores, sun and moon events match the output of Fishing Assistant's own code for 16 days of made-up weather (`tests/fishing_assistant_hours.json`). Rendered in a local Home Assistant at desktop and phone widths with a copy of the recorded weather and made-up forecasts. Fixed from that: coordinates in the weather service's entity name reached the chart's note, and the highest bar was drawn too short.
 - **Deployed** to the server on 2026-12-13 with one restart for both dashboards; configuration check passed. The live page was not viewed while signed in.
+
+## 1.4.0 (2026-12-13): UV and wind direction on the Fishing page
+
+**Request:** Add UV indicators and wind direction to both fishing dashboards.
+
+- The hourly chart shows UV and wind for this moment, a UV row and a wind arrow row under the hours, and both in the selected hour's details. They do not change the score.
+- Past values come from recorded UV (Google) and wind direction (OpenWeatherMap). The forecast has hourly UV for 24 hours, then only each day's highest; wind direction covers the whole forecast.
+- A day whose recorded weather never changed now gets a warning. October 4, 2026 is one.
+- Wrote out the second weather alerts card in the dashboard file, which stops two duplicate key warnings in the Home Assistant log.
+- **Testing:** card and installer tests pass. Rendered in a local Home Assistant at desktop and phone widths, light and dark, with a copy of the recorded weather and made-up forecasts.
+DEPLOYED

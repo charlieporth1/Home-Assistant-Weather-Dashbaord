@@ -133,6 +133,9 @@ Pick a place, a fish and a day. The arrows move one day, the date box jumps to a
 
 - **Past:** from recorded hourly weather, as far back as Home Assistant has it (September 7, 2026 here). Hours without a recording show a dash.
 - **Future:** about 6 days. Google covers the first 24 hours; after that the National Weather Service forecast leaves out cloud, rain amount and air pressure, so those are estimated and the chart says so.
+- **UV and wind direction:** shown for this moment, under every hour, and for the hour you select. Arrows point the way the wind blows. Neither changes the score, because Fishing Assistant's formula does not use them.
+- Hourly UV is forecast for the first 24 hours only. After that the chart gives the day's highest UV instead.
+- A day when the recorded weather never changed (October 4, 2026 here) gets a warning: its sensors were probably stuck.
 - Fishing Assistant publishes only daily averages. The chart repeats its formula for each hour, and the tests compare it with Fishing Assistant's own output. The weather comes from your own weather entities rather than Open-Meteo, so a day's hours may not average to exactly its daily score.
 - Past scores are recalculated from what the weather was. They are not the forecast shown at the time.
 - Every place uses the same weather entities. A spot far from home needs its own card with nearby ones.
@@ -144,6 +147,7 @@ type: custom:weather-hub-fish-hourly
 fish: walleye                  # shown first (Fishing Assistant's own name)
 place: Home                    # shown first
 good: 6                        # height of the dashed line
+now: weather.home_2            # UV and wind at this moment
 forecast: [weather.home_2, weather.home_airport]   # first one with a value for an hour wins
 past:                          # sensors with long-term statistics; the first three are needed
   temperature: sensor.home_temperature_2
@@ -151,6 +155,8 @@ past:                          # sensors with long-term statistics; the first th
   cloud: sensor.home_cloud_coverage
   pressure: sensor.home_atmospheric_pressure
   precipitation: sensor.home_precipitation_intensity
+  uv: sensor.home_uv_index_2
+  wind_direction: sensor.openweathermap_wind_bearing   # degrees the wind comes from
 ```
 
 ## Deployment
