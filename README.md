@@ -19,7 +19,7 @@ This installs the cards, which you can then add to any dashboard:
 - `custom:weather-hub-card`, `custom:weather-hub-lazy`: see [Card Configuration](#card-configuration)
 - `custom:weather-hub-fish-hourly`: see [Fishing hour by hour](#fishing-hour-by-hour)
 
-HACS does not install the 14-view dashboard. [dashboards/weather-hub.yaml](dashboards/weather-hub.yaml) is the author's own setup, shown as an example: its entity names need changing to yours.
+HACS does not install the 14-view dashboard. [dashboards/weather-hub.yaml](dashboards/weather-hub.yaml) is an example with placeholder places and stations. Copy it to `dashboards/weather-hub.local.yaml`, which git ignores, and change the entity names to yours. `scripts/deploy.sh` installs your copy when it exists, and the example when it does not.
 
 Use either HACS or the deploy script below, not both, or the card is loaded twice.
 

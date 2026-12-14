@@ -1,5 +1,7 @@
 # Your own server's address, read by scripts/deploy.sh
 scripts/deploy.local
+# Your real dashboard, deployed instead of the example
+dashboards/weather-hub.local.yaml
 nohup.out
 .DS_Store
 __pycache__/

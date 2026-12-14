@@ -1,3 +1,4 @@
+# Example: places, stations and webcams are placeholders. Copy to weather-hub.local.yaml and put your own entities there.
 # Weather Hub: one dashboard for every weather integration and card on this Home Assistant.
 #
 # How it stays light (see README, "Why the tab should not freeze"):
@@ -431,15 +432,15 @@ views:
             limit: 8
             grid_options: {columns: full}
             first:
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
-              - image.windy_webcams_example
+              - image.windy_webcams_example_1
+              - image.windy_webcams_example_2
+              - image.windy_webcams_example_3
+              - image.windy_webcams_example_4
+              - image.windy_webcams_example_5
+              - image.windy_webcams_example_6
+              - image.windy_webcams_example_7
+              - image.windy_webcams_example_8
+              - image.windy_webcams_example_9
 
   # ------------------------------------------------------------------- Alerts
   - title: Alerts

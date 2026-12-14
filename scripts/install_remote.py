@@ -180,9 +180,12 @@ def main():
     store = os.path.join(config, ".storage/lovelace_resources")
 
     target = os.path.join(config, "www/weather-hub")
+    dash = os.path.join(project, "dashboards/weather-hub.local.yaml")  # the owner's own dashboard, else the example
+    if not os.path.exists(dash):
+        dash = os.path.join(project, "dashboards/weather-hub.yaml")
     os.makedirs(target, exist_ok=True)
     for src, dst in ((os.path.join(project, "dist/weather-hub-card.js"), os.path.join(target, "weather-hub-card.js")),
-                     (os.path.join(project, "dashboards/weather-hub.yaml"), os.path.join(config, "weather-hub.yaml"))):
+                     (dash, os.path.join(config, "weather-hub.yaml"))):
         shutil.copyfile(src, dst)
         os.chmod(dst, 0o644)
     copy_icons(config)

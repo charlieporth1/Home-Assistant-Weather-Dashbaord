@@ -10,6 +10,9 @@ HOST="${HA_HOST:?set HA_HOST to the SSH target, such as user@homeassistant.local
 CONTAINER="${HA_CONTAINER:-home-assistant}"
 HA_CONFIG_DIR="${HA_CONFIG_DIR:?set HA_CONFIG_DIR to the Home Assistant config folder on that host}"
 CARD=dist/weather-hub-card.js
+# Your own copy of the dashboard, if there is one; otherwise the example.
+DASH=dashboards/weather-hub.local.yaml
+[ -f "$DASH" ] || DASH=dashboards/weather-hub.yaml
 
 # The content hash makes browsers fetch the card again whenever it changes.
 VERSION="$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" "$CARD")-$(shasum -a 256 "$CARD" | cut -c1-8)"
@@ -30,12 +33,12 @@ retry() {
 }
 
 install() {
-  COPYFILE_DISABLE=1 tar -czf - "$CARD" dashboards/weather-hub.yaml packages scripts/install_remote.py |
+  COPYFILE_DISABLE=1 tar -czf - "$CARD" "$DASH" packages scripts/install_remote.py |
     remote "set -e; d=\$(mktemp -d); trap 'rm -rf \"\$d\"' EXIT; tar -xzf - -C \"\$d\"
       sudo -n python3 \"\$d/scripts/install_remote.py\" \"\$d\" '$HA_CONFIG_DIR' '$CONTAINER' '$VERSION'"
 }
 
-echo "==> Installing Weather Hub $VERSION on $HOST"
+echo "==> Installing Weather Hub $VERSION on $HOST, dashboard from $DASH"
 rc=0; retry install || rc=$?
 case "$rc" in
   0)  echo "==> Files updated; Home Assistant does not need a restart" ;;
