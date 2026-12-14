@@ -18,7 +18,13 @@ Can you create a Plugins.md file with a supported plugin list
 
 can you add fishing score to it? 
 
-an you add a fishing score page to it, make it include everything related to fishing
+can you add a fishing score page to it, make it include everything related to fishing
+
+can you port the fish dashboad to the dir ../ha-fish-dashboard 
+
+can you make an hourly chart for the fish dashboard and the port, I want to be able to go into the future and the past with that chart
+
+also I want you to deploy these changes and the port to the server
 
 ## 
 # agy   --dangerously-skip-permissions

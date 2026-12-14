@@ -57,5 +57,17 @@ Changes made to this project with AI assistance (Claude Code).
 
 - Added a Fishing view: 7-day scores and best hours for all 35 fish sensors, current weather and forecast, weather alerts, sun and moon times, air pressure, 90-day score history, and the existing fishing alert automations. Fishing scores moved here from Stations.
 - New `fishing` mode in the hub card. A failed forecast download shows as no data instead of a score of 0, and a place in a far-off time zone gets a warning.
-- Found that One fishing spot is set to a longitude in China (missing minus sign). Not changed.
+- One fishing spot was set to a longitude in China (missing minus sign). With approval, corrected its longitude, time zone and elevation in Fishing Assistant on the server; all 19 fish now have local forecasts.
 - **Testing:** card tests pass. Rendered locally at desktop and phone widths with made-up scores.
+- With approval, fixed the "Next 3 Day" and "Next 4 Day" fishing alerts in the server's `automations.yaml`: both checked smallmouth bass on day 5. They take effect after automations are reloaded or Home Assistant restarts.
+- With approval, allowed `blitzortung.ha.sed.pl` in Pi-hole on the server. The rule blocking other `.pl` addresses is unchanged. Blitzortung still has to be added in Home Assistant.
+
+## 1.3.0 (2026-12-13): Hourly fishing chart
+
+**Request:** An hourly chart for both fishing dashboards that can go into the future and the past; deploy both to the server.
+
+- New card `custom:weather-hub-fish-hourly` on the Fishing page. The same chart is in the standalone Fish Dashboard (`../ha-fish-dashboard`).
+- The hourly fishing chart: choose a place, fish and day; step by day or hour, or jump to a date. The past uses recorded weather, the future about 6 days of forecasts.
+- Repeats Fishing Assistant's hourly formula, which it uses but does not publish. Nothing is sent to a new service.
+- **Testing:** hourly scores, sun and moon events match the output of Fishing Assistant's own code for 16 days of made-up weather (`tests/fishing_assistant_hours.json`). Rendered in a local Home Assistant at desktop and phone widths with a copy of the recorded weather and made-up forecasts. Fixed from that: coordinates in the weather service's entity name reached the chart's note, and the highest bar was drawn too short.
+- **Deployed** to the server on 2026-12-13 with one restart for both dashboards; configuration check passed. The live page was not viewed while signed in.

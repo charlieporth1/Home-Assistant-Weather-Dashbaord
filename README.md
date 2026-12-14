@@ -46,7 +46,7 @@ ha-weather-dashbaord/
 | Sun & solar | Forecast.Solar, sun position, seasons, sunset estimate |
 | Night sky | AstroWeather, Moon, Aurora, space weather, ISS, near-Earth objects |
 | Solar system | Planetary Solar System card |
-| Fishing | 7-day score for every fish and best hours, weather, sun and moon times, score history, fishing alerts |
+| Fishing | 7-day score for every fish and best hours, hour-by-hour chart for past and future days, weather, sun and moon times, score history, fishing alerts |
 | Stations | Neighbourhood stations, barometer, lightning, indoor climate, all service readings |
 | Aviation | Flightradar24 cards, nearest plane, FAA delays |
 | Coverage | Status of every integration and card |
@@ -64,7 +64,7 @@ ha-weather-dashbaord/
 
 ### Lightning
 
-1. If a DNS filter such as Pi-hole blocks `blitzortung.ha.sed.pl`, allow it. On this network a rule for all `.pl` addresses blocks it.
+1. If a DNS filter such as Pi-hole blocks `blitzortung.ha.sed.pl`, allow it. On the server a Pi-hole rule blocks all `.pl` addresses; this one name is allowed since 2026-12-13.
 2. Go to **Settings → Devices & services → Add integration → Blitzortung** and choose your home zone.
 
 Until both are done the card says it is waiting for data. `binary_sensor.lightning_server_reachable` checks the address, because a blocked one would otherwise look like "no lightning".
@@ -125,6 +125,32 @@ groups:
     platform: google_air_quality
     exclude: "*pollen*"
     limit: 8
+```
+
+### Fishing hour by hour
+
+Pick a place, a fish and a day. The arrows move one day, the date box jumps to any day, and the left and right arrow keys move by hour, on into the next day. Select an hour for its weather and what else counts.
+
+- **Past:** from recorded hourly weather, as far back as Home Assistant has it (September 7, 2026 here). Hours without a recording show a dash.
+- **Future:** about 6 days. Google covers the first 24 hours; after that the National Weather Service forecast leaves out cloud, rain amount and air pressure, so those are estimated and the chart says so.
+- Fishing Assistant publishes only daily averages. The chart repeats its formula for each hour, and the tests compare it with Fishing Assistant's own output. The weather comes from your own weather entities rather than Open-Meteo, so a day's hours may not average to exactly its daily score.
+- Past scores are recalculated from what the weather was. They are not the forecast shown at the time.
+- Every place uses the same weather entities. A spot far from home needs its own card with nearby ones.
+- Nothing is sent to a new service. Sun and moon times are worked out in the browser.
+- Fishing Assistant's formula could change in an update. The chart would need the same change.
+
+```yaml
+type: custom:weather-hub-fish-hourly
+fish: walleye                  # shown first (Fishing Assistant's own name)
+place: Home                    # shown first
+good: 6                        # height of the dashed line
+forecast: [weather.home_2, weather.home_airport]   # first one with a value for an hour wins
+past:                          # sensors with long-term statistics; the first three are needed
+  temperature: sensor.home_temperature_2
+  wind: sensor.home_wind_speed_2
+  cloud: sensor.home_cloud_coverage
+  pressure: sensor.home_atmospheric_pressure
+  precipitation: sensor.home_precipitation_intensity
 ```
 
 ## Deployment

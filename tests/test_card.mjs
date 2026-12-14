@@ -168,3 +168,70 @@ test('config mistakes are reported', () => {
   assert.throws(() => new Lazy().setConfig({}), /card/);
   assert.throws(() => new Card().setConfig({ mode: 'nonsense' }));
 });
+
+// ---- Hour-by-hour chart. The fixture is output of Fishing Assistant's own code for a made-up place and weather.
+const fixture = JSON.parse(readFileSync(new URL('./fishing_assistant_hours.json', import.meta.url), 'utf8'));
+const { hourly } = globalThis.__weatherHub;
+
+test('sun and moon events match Fishing Assistant', () => {
+  const clock = (s) => (s ? +s.slice(0, 2) + +s.slice(3) / 60 : null);
+  const names = { sunrise: 'sunrise', sunset: 'sunset', moonrise: 'moonrise', moonset: 'moonset', overhead: 'moon_transit', underfoot: 'moon_underfoot' };
+  for (const [date, theirs] of Object.entries(fixture.astro)) {
+    const ours = hourly.skyEvents(hourly.hoursOfDay(date, fixture.tz), fixture.tz, fixture.lat, fixture.lon);
+    for (const [a, b] of Object.entries(names)) {
+      const want = clock(theirs[b]);
+      if (want == null) { assert.equal(ours[a], undefined, `${date} ${a}`); continue; }
+      // Within three minutes of the hour, the two may land on either side of it.
+      const ok = [want - 0.05, want, want + 0.05].map((x) => Math.floor((x + 24) % 24));
+      assert.ok(ok.includes(ours[a]), `${date} ${a}: ${ours[a]}, not ${theirs[b]}`);
+    }
+    assert.equal(ours.phaseChange, theirs.moon_phase != null, `${date} moon quarter`);
+  }
+});
+
+test('hourly scores match Fishing Assistant', () => {
+  let before = null;
+  for (const h of fixture.hours) {
+    const a = fixture.astro[h.date];
+    const at = (s) => (s ? +s.slice(0, 2) : undefined);
+    const sky = { sunrise: at(a.sunrise), sunset: at(a.sunset), moonrise: at(a.moonrise), moonset: at(a.moonset), overhead: at(a.moon_transit), underfoot: at(a.moon_underfoot), phaseChange: a.moon_phase != null };
+    const w = { ...h, trend: before == null ? null : h.pressure - before };
+    before = h.pressure;
+    for (const [key, want] of Object.entries(h.scores)) {
+      const [f, body] = key.split('/');
+      assert.ok(Math.abs(hourly.scoreHour(h.hour, w, sky, f, body) - want) < 0.00501, `${h.date} ${h.hour} ${key}`);
+    }
+  }
+});
+
+test('days have 23 or 25 hours when the clocks change', () => {
+  const n = (d) => hourly.hoursOfDay(d, 'America/Chicago').length;
+  assert.deepEqual([n('2026-03-08'), n('2026-07-01'), n('2026-11-01')], [23, 24, 25]);
+  assert.equal(hourly.addDays('2026-12-31', 1), '2027-01-01');
+});
+
+test('forecasts: units converted, first entity wins, gaps in a forecast are marked rough', () => {
+  const hass = { states: {
+    'weather.a': { attributes: { temperature_unit: '°F', wind_speed_unit: 'mph', pressure_unit: 'inHg', precipitation_unit: 'in' } },
+    'weather.b': { attributes: { temperature_unit: '°F', wind_speed_unit: 'mph' } } } };
+  const m = hourly.readForecasts(hass, ['weather.a', 'weather.b'], {
+    'weather.a': { forecast: [{ datetime: '2026-07-01T12:00:00+00:00', temperature: 68, wind_speed: 10, cloud_coverage: 30, pressure: 30, precipitation: 0.1 }] },
+    'weather.b': { forecast: [{ datetime: '2026-07-01T07:00:00-05:00', temperature: 10, wind_speed: 1 },
+      { datetime: '2026-07-01T08:00:00-05:00', temperature: 50, wind_speed: 0, condition: 'partlycloudy', precipitation_probability: 80 }, { datetime: '2026-07-01T09:00:00-05:00' }] } });
+  assert.equal(m.size, 2);
+  const [a, b] = [...m.values()];
+  assert.ok(Math.abs(a.temp - 20) < 1e-9 && Math.abs(a.wind - 16.09344) < 1e-9 && Math.abs(a.pressure - 1015.917) < 1e-3 && Math.abs(a.precip - 2.54) < 1e-9 && !a.rough);
+  assert.deepEqual([b.temp, b.cloud, b.precip, b.pressure, b.rough], [10, 50, 0.5, null, true]);
+});
+
+test('a day joins recorded and forecast hours, and leaves unknown hours empty', () => {
+  const spot = { tz: 'America/Chicago', lat: 45, lon: -93, fish: 'walleye', body: 'lake' };
+  const t = hourly.hoursOfDay('2026-07-01', spot.tz);
+  const w = { temp: 15, wind: 4, cloud: 60, pressure: 1010, precip: 0.5 };
+  const rows = hourly.readDay(spot, '2026-07-01', new Map([[t[5], w], [t[6], w]]), new Map([[t[6], { ...w, temp: -30 }], [t[7], w]]));
+  assert.deepEqual(rows.map((r, i) => (r.score == null ? null : i)).filter((x) => x != null), [5, 6, 7]);
+  assert.deepEqual([rows[5].past, rows[6].past, rows[7].past, rows[6].weather.temp], [true, true, false, 15]);
+  assert.equal(hourly.bestHours(rows).from, rows[5]);
+  assert.equal(hourly.bestHours(rows.slice(0, 7)), null);
+  assert.ok(hourly.readDay({ ...spot, fish: 'unicorn' }, '2026-07-01', new Map([[t[5], w]]), new Map()).every((r) => r.score == null));
+});

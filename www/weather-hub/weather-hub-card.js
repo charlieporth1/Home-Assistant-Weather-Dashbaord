@@ -4,9 +4,11 @@
  *   custom:weather-hub-lazy   wraps any other card so it only exists / updates while it is on screen
  *   custom:weather-hub-card   hero | compare | entities | images | coverage
  *
- * No network requests of its own: everything comes from the `hass` object.
+ *   type: custom:fish-dashboard-hourly   (score for every hour of one day, past or future)
+ *
+ * No network requests of its own: everything comes from Home Assistant.
  */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -968,14 +970,512 @@ class WeatherHubCard extends HTMLElement {
   }
 }
 
+// ---------------------------------------------------------------- Hour-by-hour fishing chart
+//
+// Fishing Assistant scores every hour but only publishes the daily average, so this repeats its formula
+// (score.py) on weather Home Assistant already has: recorded statistics for the past, forecasts for the future.
+
+// Best air temperature (°C) and cloud cover (%) for each fish, from Fishing Assistant's fish_profiles.py.
+const FISH_PROFILES = {
+  carp: [18, 28, 40], trout: [10, 18, 60], pike: [10, 20, 50], largemouth_bass: [18, 27, 50], smallmouth_bass: [16, 24, 50],
+  walleye: [12, 22, 60], catfish: [20, 30, 40], bluegill: [20, 28, 50], crappie: [15, 25, 60], perch: [15, 22, 50],
+  muskellunge: [15, 25, 50], brook_trout: [10, 18, 60], brown_trout: [12, 20, 60], rainbow_trout: [10, 18, 60], zander: [12, 22, 80],
+  bream: [18, 25, 70], roach: [15, 22, 60], grayling: [8, 16, 70], salmon_atlantic: [8, 15, 60], salmon_chinook: [8, 15, 60],
+  steelhead: [8, 16, 60], common_nase: [14, 20, 70], chub: [15, 24, 60], char: [8, 14, 70], huchen: [5, 15, 60], bullhead: [8, 18, 80],
+  whitefish: [8, 16, 70], burbot: [2, 10, 80], asp: [16, 26, 50], tench: [18, 25, 80], rudd: [16, 24, 60], bleak: [14, 22, 60],
+  wels_catfish: [20, 30, 70],
+};
+
+const fishWeights = (body) => {
+  const w = { temp: 0.25, cloud: 0.1, pressure: 0.15, wind: 0.1, precip: 0.1, twilight: 0.15, solunar: 0.1, moon: 0.05 };
+  if (body === 'river') Object.assign(w, { pressure: 0.05, solunar: 0.05, precip: 0.2 });
+  if (body === 'pond') Object.assign(w, { temp: 0.3, precip: 0.2, pressure: 0.2 });
+  if (body === 'reservoir') Object.assign(w, { pressure: 0.1, solunar: 0.08, moon: 0.07 });
+  const total = Object.values(w).reduce((a, b) => a + b, 0);
+  return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v / total]));
+};
+
+/** One hour, 0 to 1. `w`: temp °C, cloud %, trend hPa since the hour before, wind km/h, precip mm/h. `sky`: from skyEvents. */
+const scoreHour = (hour, w, sky, fish, body) => {
+  const [low, high, idealCloud] = FISH_PROFILES[fish];
+  const near = (h) => h != null && Math.abs(hour - h) <= 1;
+  const parts = {
+    temp: w.temp < low ? Math.max(0, (w.temp - low + 10) / 10) : w.temp > high ? Math.max(0, (high + 10 - w.temp) / 10) : 1,
+    cloud: 1 - Math.abs(w.cloud - idealCloud) / 100,
+    pressure: w.trend == null ? 0.7 : w.trend < -2 ? 1 : w.trend > 2 ? 0.4 : 0.7,
+    wind: w.wind < 2 ? 0.8 : w.wind < 6 ? 1 : w.wind < 10 ? 0.6 : 0.2,
+    precip: w.precip === 0 ? 0.7 : w.precip < 1 ? 1 : w.precip < 5 ? 0.5 : 0.2,
+    twilight: sky.sunrise != null && sky.sunset != null && (near(sky.sunrise) || near(sky.sunset)) ? 1 : 0.7,
+    solunar: Math.min(1, 0.6 + 0.5 * (near(sky.overhead) + near(sky.underfoot)) + 0.25 * (near(sky.moonrise) + near(sky.moonset))),
+    moon: sky.phaseChange ? 1 : 0.7,
+  };
+  const weights = fishWeights(body);
+  return Object.keys(parts).reduce((sum, k) => sum + parts[k] * weights[k], 0);
+};
+
+/** Fishing Assistant's 0 to 10 scale, without its rounding to whole numbers. */
+const scale10 = (score) => Math.max(0, Math.min(10, ((score - 0.5) / 0.35) * 10));
+
+const HOUR = 3600000;
+const zoneFormats = new Map();
+const localHour = (ms, tz) => {
+  if (!zoneFormats.has(tz)) {
+    const opts = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' };
+    let f;
+    try { f = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: tz }); } catch { f = new Intl.DateTimeFormat('en-US', opts); }
+    zoneFormats.set(tz, f);
+  }
+  const p = Object.fromEntries(zoneFormats.get(tz).formatToParts(ms).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour };
+};
+
+const addDays = (date, n) => new Date(Date.parse(`${date}T00:00Z`) + n * 24 * HOUR).toISOString().slice(0, 10);
+
+/** Start of every hour of a local day: 24 of them, or 23 or 25 when the clocks change. */
+const hoursOfDay = (date, tz) => {
+  const out = [];
+  for (let t = Date.parse(`${date}T00:00Z`) - 15 * HOUR, i = 0; i < 54; i += 1, t += HOUR) if (localHour(t, tz).date === date) out.push(t);
+  return out;
+};
+
+// Sun and moon, low-precision Astronomical Almanac formulas: good to a minute or two.
+const skyAt = (ms, lat, lon) => {
+  const rad = Math.PI / 180;
+  const sin = (x) => Math.sin(x * rad);
+  const cos = (x) => Math.cos(x * rad);
+  const d = (ms - Date.UTC(2000, 0, 1, 12)) / 86400000;
+  const T = d / 36525;
+  const g = 357.528 + 0.9856003 * d;
+  const sunLon = 280.46 + 0.9856474 * d + 1.915 * sin(g) + 0.02 * sin(2 * g);
+  const moonLon = 218.32 + 481267.881 * T + 6.29 * sin(135 + 477198.87 * T) - 1.27 * sin(259.3 - 413335.36 * T) + 0.66 * sin(235.7 + 890534.22 * T)
+    + 0.21 * sin(269.9 + 954397.74 * T) - 0.19 * sin(357.5 + 35999.05 * T) - 0.11 * sin(186.5 + 966404.03 * T);
+  const moonLat = 5.13 * sin(93.3 + 483202.02 * T) + 0.28 * sin(228.2 + 960400.89 * T) - 0.28 * sin(318.3 + 6003.15 * T) - 0.17 * sin(217.6 - 407332.21 * T);
+  const parallax = 0.9508 + 0.0518 * cos(135 + 477198.87 * T) + 0.0095 * cos(259.3 - 413335.36 * T) + 0.0078 * cos(235.7 + 890534.22 * T);
+  const tilt = 23.439 - 0.0000004 * d;
+  const sidereal = 280.46061837 + 360.98564736629 * d + lon;
+  const place = (l, b) => {
+    const x = cos(b) * cos(l);
+    const y = cos(tilt) * cos(b) * sin(l) - sin(tilt) * sin(b);
+    const dec = Math.asin(sin(tilt) * cos(b) * sin(l) + cos(tilt) * sin(b)) / rad;
+    const angle = ((((sidereal - Math.atan2(y, x) / rad) % 360) + 540) % 360) - 180;
+    return { angle, alt: Math.asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(angle)) / rad };
+  };
+  const moon = place(moonLon, moonLat);
+  return { sun: place(sunLon, 0).alt + 0.8333, moon: moon.alt - parallax * cos(moon.alt) + 0.5667, angle: moon.angle,
+    quarter: Math.floor((((moonLon - sunLon) % 360) + 360) % 360 / 90) };
+};
+
+/** The local hour of each sun and moon event of a day, and whether a moon quarter begins that day. */
+const skyEvents = (hours, tz, lat, lon) => {
+  const out = {};
+  if (!hours.length || !Number.isFinite(lat) || !Number.isFinite(lon)) return out;
+  const step = HOUR / 12;
+  const end = hours[hours.length - 1] + HOUR;
+  let a = skyAt(hours[0], lat, lon);
+  const first = a;
+  for (let t = hours[0]; t < end; t += step) {
+    const b = skyAt(t + step, lat, lon);
+    const mark = (key, x, y) => { const at = t + (step * x) / (x - y); if (at < end) out[key] = localHour(at, tz).hour; };
+    for (const [body, up, down] of [['sun', 'sunrise', 'sunset'], ['moon', 'moonrise', 'moonset']]) {
+      if (a[body] < 0 && b[body] >= 0) mark(up, a[body], b[body]);
+      if (a[body] >= 0 && b[body] < 0) mark(down, a[body], b[body]);
+    }
+    if (a.angle < 0 && b.angle >= 0) mark('overhead', a.angle, b.angle);
+    if (a.angle > 90 && b.angle < -90) mark('underfoot', a.angle - 180, b.angle + 180);
+    a = b;
+  }
+  out.phaseChange = a.quarter !== first.quarter;
+  return out;
+};
+
+const toC = (v, u) => (/F/.test(u || '') ? ((v - 32) * 5) / 9 : v);
+const toKmh = (v, u) => v * ({ mph: 1.609344, 'm/s': 3.6, kn: 1.852, 'ft/s': 1.09728 }[u] || 1);
+const toHpa = (v, u) => v * ({ inHg: 33.8639, mmHg: 1.333224, kPa: 10, psi: 68.94757, Pa: 0.01 }[u] || 1);
+const toMm = (v, u) => v * (/^in/.test(u || '') ? 25.4 : /^cm/.test(u || '') ? 10 : 1);
+
+const CLOUD_FROM_CONDITION = { sunny: 10, 'clear-night': 10, windy: 30, partlycloudy: 50 };
+
+/** Hourly forecasts as Map(ms → weather). Earlier entities win; what a forecast leaves out is estimated and marked `rough`. */
+const readForecasts = (hass, ids, response) => {
+  const out = new Map();
+  const num = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
+  for (const id of ids) {
+    const u = hass.states[id]?.attributes || {};
+    for (const f of response?.[id]?.forecast || []) {
+      const t = Math.floor(Date.parse(f.datetime) / HOUR) * HOUR;
+      const temp = num(f.temperature);
+      const wind = num(f.wind_speed);
+      if (!Number.isFinite(t) || out.has(t) || temp == null || wind == null) continue;
+      const cloud = num(f.cloud_coverage);
+      const precip = num(f.precipitation);
+      const pressure = num(f.pressure);
+      out.set(t, {
+        temp: toC(temp, u.temperature_unit), wind: toKmh(wind, u.wind_speed_unit),
+        cloud: cloud ?? CLOUD_FROM_CONDITION[f.condition] ?? 90,
+        precip: precip != null ? toMm(precip, u.precipitation_unit) : (num(f.precipitation_probability) ?? 0) >= 50 ? 0.5 : 0,
+        pressure: pressure == null ? null : toHpa(pressure, u.pressure_unit),
+        rough: cloud == null || precip == null,
+      });
+    }
+  }
+  return out;
+};
+
+/** Every hour of a day with its weather and score. Recorded weather wins over the forecast. */
+const readDay = (spot, date, recorded, forecast) => {
+  const at = (t) => recorded.get(t) || forecast.get(t);
+  const hours = hoursOfDay(date, spot.tz);
+  const sky = skyEvents(hours, spot.tz, spot.lat, spot.lon);
+  return hours.map((t) => {
+    const { hour } = localHour(t, spot.tz);
+    const w = at(t);
+    const before = at(t - HOUR)?.pressure;
+    if (!w || !FISH_PROFILES[spot.fish]) return { t, hour, score: null };
+    const weather = { ...w, trend: w.pressure != null && before != null ? w.pressure - before : null };
+    return { t, hour, weather, past: recorded.has(t), sky, score: scale10(scoreHour(hour, weather, sky, spot.fish, spot.body)) };
+  });
+};
+
+/** The best three hours in a row, as Fishing Assistant picks them. */
+const bestHours = (rows) => {
+  let best = null;
+  for (let i = 0; i + 2 < rows.length; i += 1) {
+    const three = rows.slice(i, i + 3).map((r) => r.score);
+    if (three.includes(null)) continue;
+    const mean = (three[0] + three[1] + three[2]) / 3;
+    if (mean > (best?.mean ?? 0)) best = { mean, from: rows[i], to: rows[i + 2] };
+  }
+  return best;
+};
+
+const HOURLY_STYLE = `
+:host{display:block;container-type:inline-size}
+ha-card{padding:16px;color:var(--primary-text-color);box-sizing:border-box;height:100%}
+h2{font-size:16px;font-weight:500;margin:0 0 12px;display:flex;gap:8px;align-items:center}
+ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color);flex:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.bar .days{display:flex;gap:8px;align-items:center;margin-left:auto}
+select,input,.bar button{font:inherit;font-size:14px;height:40px;box-sizing:border-box;color:inherit;background:var(--secondary-background-color,transparent);border:1px solid var(--divider-color);border-radius:8px;padding:0 10px;color-scheme:light dark}
+.bar button{min-width:40px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.bar button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+.day{font-size:14px;margin:0 0 12px}
+.day b{font-weight:500}
+.plot{position:relative;height:200px;margin:24px 0 0 24px;border-bottom:1px solid var(--secondary-text-color)}
+.grid{position:absolute;left:0;right:0;border-top:1px solid var(--divider-color);pointer-events:none}
+.grid.good{border-top:1px dashed var(--secondary-text-color)}
+.grid span{position:absolute;right:100%;top:-8px;margin-right:8px;font-size:12px;line-height:16px;color:var(--secondary-text-color)}
+.cols{position:absolute;inset:0;display:flex}
+.cols button{flex:1 1 0;min-width:0;height:100%;padding:0 1px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.cols button:hover,.cols button[aria-pressed=true]{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
+.cols i{display:block;width:100%;max-width:24px;min-height:2px;border-radius:4px 4px 0 0;background:#2a78d6}
+.cols .none{background:none;color:var(--secondary-text-color);font-style:normal;text-align:center;font-size:12px}
+.cols em{position:absolute;left:50%;transform:translateX(-50%);margin-bottom:2px;font-style:normal;font-size:12px;line-height:16px;font-weight:500}
+.cols .now::before{content:"";position:absolute;top:0;bottom:0;left:0;border-left:2px solid var(--primary-text-color)}
+.axis{display:flex;margin:4px 0 0 24px;font-size:12px;color:var(--secondary-text-color)}
+.axis span{flex:1 1 0;min-width:0;display:flex;justify-content:center;white-space:nowrap;overflow:visible}
+.axis .now{color:var(--primary-text-color);font-weight:500}
+.read{min-height:42px;margin:12px 0 0;font-size:14px;line-height:21px}
+.read b{font-weight:500}
+.note{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--secondary-text-color)}
+.message{display:flex;align-items:center;justify-content:center;text-align:center;height:232px;font-size:14px;color:var(--secondary-text-color)}
+@container (max-width:560px){.bar select{flex:1 1 40%;min-width:0}.bar .days{margin-left:0;width:100%}.bar input{flex:1;min-width:0}.few{display:none!important}}
+`;
+
+const PAST_FIELDS = ['temperature', 'wind', 'cloud', 'pressure', 'precipitation'];
+const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+class FishHourlyCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this._days = new Map();
+    this._forecast = new Map();
+    this._onVisibility = () => { if (!document.hidden) this._refresh(); };
+  }
+
+  setConfig(config) {
+    if (!config.forecast && !config.past) throw new Error('Set "forecast" (weather entities), "past" (weather sensors), or both');
+    if (config.good != null && !Number.isFinite(config.good)) throw new Error('"good" must be a number');
+    const unknown = Object.keys(config.past || {}).filter((k) => !PAST_FIELDS.includes(k));
+    if (unknown.length) throw new Error(`Unknown "past" option: ${unknown.join(', ')}`);
+    if (config.past && !['temperature', 'wind', 'cloud'].every((k) => config.past[k])) throw new Error('"past" needs temperature, wind and cloud');
+    this._config = config;
+    this._days.clear();
+    this._forecast = new Map();
+    this._forecastAt = 0;
+    this._built = false;
+    this._refresh();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._refresh();
+  }
+
+  connectedCallback() {
+    document.addEventListener('visibilitychange', this._onVisibility);
+    this._refresh();
+  }
+
+  disconnectedCallback() { document.removeEventListener('visibilitychange', this._onVisibility); }
+
+  getCardSize() { return 7; }
+
+  getGridOptions() { return { columns: 'full', rows: 'auto' }; }
+
+  _findSpots() {
+    const { states, entities = {} } = this._hass;
+    const ids = Object.keys(states).filter((id) => entities[id]?.platform === 'fishing_assistant' && !entities[id].hidden && states[id].attributes.fish).sort();
+    return readFishing(this._hass, ids).map((p) => {
+      const a = states[p.rows[0].id].attributes;
+      return { name: p.name, body: p.body, tz: p.tz || this._hass.config.time_zone, lat: a.lat, lon: a.lon,
+        fish: p.rows.map((r) => ({ key: states[r.id].attributes.fish, name: r.fish })) };
+    });
+  }
+
+  // `hass` changes many times a second: redraw only once a minute, or when something was chosen or loaded.
+  _refresh() {
+    if (!this._config || !this._hass || !this.isConnected || document.hidden) return;
+    const minute = Math.floor(Date.now() / 60000);
+    if (this._built && this._minute === minute) return;
+    this._minute = minute;
+    this._spots = this._findSpots();
+    if (!this._built) this._build();
+    this._load();
+    this._draw();
+  }
+
+  _build() {
+    const c = this._config;
+    const spot = this._spots.find((s) => s.name === c.place) || this._spots[0];
+    this.shadowRoot.innerHTML = `<style>${HOURLY_STYLE}</style><ha-card><h2><ha-icon icon="${esc(c.icon || 'mdi:chart-bar')}"></ha-icon>${esc(c.title || 'Hour by hour')}</h2><div id="body"></div></ha-card>`;
+    const body = this.shadowRoot.querySelector('#body');
+    if (!spot) { body.innerHTML = '<div class="message">Fishing Assistant is not reporting anything.</div>'; return; }
+    this._built = true;
+    this._place ??= spot.name;
+    this._fish ??= spot.fish.some((f) => f.key === c.fish) ? c.fish : spot.fish[0].key;
+    this._date ??= localHour(Date.now(), spot.tz).date;
+    body.innerHTML = `<div class="bar"><select id="place" aria-label="Place"></select><select id="fish" aria-label="Fish"></select>
+      <div class="days"><button id="prev" aria-label="Day before"><ha-icon icon="mdi:chevron-left"></ha-icon></button><input id="date" type="date" aria-label="Day" required>
+      <button id="next" aria-label="Day after"><ha-icon icon="mdi:chevron-right"></ha-icon></button><button id="today">Today</button></div></div>
+      <div id="chart" role="group" aria-label="Score for each hour"></div><div class="read" id="read" aria-live="polite"></div><div class="note" id="note"></div>`;
+    const $ = (id) => body.querySelector(`#${id}`);
+    $('place').onchange = (ev) => { this._place = ev.target.value; this._pick = null; this._load(); this._draw(); };
+    $('fish').onchange = (ev) => { this._fish = ev.target.value; this._draw(); };
+    $('prev').onclick = () => this._go(addDays(this._date, -1));
+    $('next').onclick = () => this._go(addDays(this._date, 1));
+    $('today').onclick = () => this._go(this._today());
+    $('date').onchange = (ev) => { if (ev.target.value) this._go(ev.target.value); else this._draw(); };
+    const chart = $('chart');
+    const choose = (ev) => {
+      const i = ev.target.closest?.('[data-i]')?.dataset.i;
+      if (i != null && this._pick !== +i) { this._pick = +i; this._mark(); }
+    };
+    chart.addEventListener('click', choose);
+    chart.addEventListener('focusin', choose);
+    chart.addEventListener('pointerover', (ev) => { if (ev.pointerType === 'mouse') choose(ev); });
+    chart.addEventListener('keydown', (ev) => {
+      const move = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+      if (!move || this._pick == null) return;
+      ev.preventDefault();
+      const i = this._pick + move;
+      if (i >= 0 && i < this._rows.length) this._pick = i;
+      else if (!this._go(addDays(this._date, move), move > 0 ? 0 : 23)) return;
+      this._mark();
+      chart.querySelector(`[data-i="${this._pick}"]`)?.focus();
+    });
+  }
+
+  _spot() { return this._spots.find((s) => s.name === this._place) || this._spots[0]; }
+
+  _today() { return localHour(Date.now(), this._spot().tz).date; }
+
+  _limits() {
+    const today = this._today();
+    const last = Math.max(0, ...this._forecast.keys());
+    return { first: this._first && this._first < today ? this._first : today, last: last ? localHour(last, this._spot().tz).date : today };
+  }
+
+  _go(date, pick = null) {
+    const { first, last } = this._limits();
+    const to = date < first ? first : date > last ? last : date;
+    const moved = to !== this._date;
+    if (moved) { this._date = to; this._pick = pick; this._load(); }
+    this._draw();
+    return moved;
+  }
+
+  _load() {
+    if (!this._built) return;
+    this._loadForecast();
+    this._loadFirst();
+    this._loadPast(this._date);
+  }
+
+  async _loadForecast() {
+    const ids = asList(this._config.forecast).filter((id) => this._hass.states[id]);
+    if (!ids.length || this._forecastBusy || Date.now() - (this._forecastAt || 0) < 30 * 60000) return;
+    this._forecastBusy = true;
+    this._forecastAt = Date.now();
+    // One entity at a time, so that one failing does not lose the others.
+    const replies = await Promise.all(ids.map((id) => this._hass.callWS({ type: 'call_service', domain: 'weather', service: 'get_forecasts',
+      service_data: { type: 'hourly' }, target: { entity_id: id }, return_response: true }).then((r) => r.response, () => null)));
+    this._forecastBusy = false;
+    const loaded = readForecasts(this._hass, ids, Object.assign({}, ...replies));
+    if (loaded.size) this._forecast = loaded;
+    else this._forecastAt = Date.now() - 25 * 60000; // nothing came back: try again in five minutes
+    this._forecastFailed = !this._forecast.size;
+    this._draw();
+  }
+
+  // How far back recorded weather goes: the limit for the day picker.
+  async _loadFirst() {
+    const id = this._config.past?.temperature;
+    if (!id || this._first || this._firstBusy) return;
+    this._firstBusy = true;
+    try {
+      const r = await this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: '2000-01-01T00:00:00Z', statistic_ids: [id], period: 'day', types: ['mean'] });
+      if (r[id]?.length) this._first = localHour(new Date(r[id][0].start).getTime(), this._spot().tz).date;
+    } catch { /* the past stays closed; the next minute tries again */ }
+    this._firstBusy = false;
+    this._draw();
+  }
+
+  async _loadPast(date) {
+    const past = this._config.past;
+    const { tz } = this._spot();
+    if (!past || date > this._today()) return;
+    const key = `${date}|${tz}`;
+    const have = this._days.get(key);
+    const hours = hoursOfDay(date, tz);
+    const end = hours[hours.length - 1] + HOUR;
+    // A finished day never changes. Statistics for the last hour arrive shortly after it ends.
+    if (have && (have.busy || have.at > end + 10 * 60000 || Date.now() - have.at < 5 * 60000)) return;
+    const entry = { rows: have?.rows || new Map(), at: Date.now(), busy: true, first: !have };
+    this._days.set(key, entry);
+    const ask = (ids, units) => this._hass.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(hours[0] - HOUR).toISOString(),
+      end_time: new Date(end).toISOString(), statistic_ids: ids.filter(Boolean), period: 'hour', types: ['mean'], units });
+    try {
+      const [main, rain] = await Promise.all([
+        ask([past.temperature, past.wind, past.cloud, past.pressure], { temperature: '°C', speed: 'km/h', pressure: 'hPa' }),
+        past.precipitation ? ask([past.precipitation], { speed: 'mm/h' }) : {},
+      ]);
+      const series = (r, id) => new Map((r[id] || []).filter((x) => x.mean != null).map((x) => [new Date(x.start).getTime(), x.mean]));
+      const [temp, wind, cloud, pressure, precip] = [series(main, past.temperature), series(main, past.wind), series(main, past.cloud), series(main, past.pressure), series(rain, past.precipitation)];
+      entry.rows = new Map([...temp.keys()].filter((t) => wind.has(t) && cloud.has(t)).map((t) => [t, {
+        temp: temp.get(t), wind: wind.get(t), cloud: cloud.get(t), pressure: pressure.get(t) ?? null, precip: precip.get(t) ?? 0,
+      }]));
+      entry.failed = false;
+    } catch { entry.failed = true; }
+    entry.busy = false;
+    entry.first = false;
+    this._draw();
+  }
+
+  _hourName(t, long = true) {
+    const { locale, language } = this._hass;
+    const clock = { 12: 'h12', 24: 'h23' }[locale?.time_format];
+    const s = new Intl.DateTimeFormat(locale?.language || language || 'en', { hour: 'numeric', ...(long && clock === 'h23' ? { minute: '2-digit' } : {}), ...(clock ? { hourCycle: clock } : {}), timeZone: this._spot().tz }).format(t);
+    return s;
+  }
+
+  _draw() {
+    if (!this._built) return;
+    const $ = (id) => this.shadowRoot.querySelector(`#${id}`);
+    const options = (node, list, value) => {
+      const html = list.map(([v, name]) => `<option value="${esc(v)}">${esc(name)}</option>`).join('');
+      if (node._html !== html) { node._html = html; node.innerHTML = html; }
+      node.value = value;
+    };
+    const spot = this._spot();
+    if (!spot) return;
+    if (!spot.fish.some((f) => f.key === this._fish)) this._fish = spot.fish[0].key;
+    options($('place'), this._spots.map((s) => [s.name, s.name]), spot.name);
+    $('place').hidden = this._spots.length < 2;
+    options($('fish'), [...spot.fish].sort((a, b) => a.name.localeCompare(b.name)).map((f) => [f.key, f.name]), this._fish);
+
+    const { first, last } = this._limits();
+    const today = this._today();
+    Object.assign($('date'), { min: first, max: last, value: this._date });
+    $('prev').disabled = this._date <= first;
+    $('next').disabled = this._date >= last;
+    $('today').disabled = this._date === today;
+
+    const past = this._days.get(`${this._date}|${spot.tz}`);
+    const rows = readDay({ ...spot, fish: this._fish }, this._date, past?.rows || new Map(), this._forecast);
+    this._rows = rows;
+    const chart = $('chart');
+    if (rows.every((r) => r.score == null)) {
+      const waiting = past?.first || (this._forecastBusy && !this._forecast.size);
+      chart.innerHTML = `<div class="message">${waiting ? 'Loading…' : !FISH_PROFILES[this._fish] ? 'There is no hourly formula for this fish.'
+        : past?.failed || this._forecastFailed ? 'Home Assistant did not send the weather for this day.' : 'No weather for this day.'}</div>`;
+      $('read').textContent = '';
+      $('note').textContent = '';
+      return;
+    }
+    const good = this._config.good ?? 6;
+    const top = rows.reduce((a, r, i) => (r.score != null && r.score > (rows[a]?.score ?? 0) ? i : a), -1);
+    const nowAt = Math.floor(Date.now() / HOUR) * HOUR;
+    const focused = this.shadowRoot.activeElement?.dataset?.i;
+    const line = (v, cls = '') => `<div class="grid ${cls}" style="bottom:${v * 10}%"><span>${v}</span></div>`;
+    chart.innerHTML = `<div class="plot">${line(5)}${line(10)}${good === 5 || good === 10 ? '' : line(good, 'good')}<div class="cols">${rows.map((r, i) => {
+      const label = `${this._hourName(r.t)}: ${r.score == null ? 'no data' : `${r.score.toFixed(1)} of 10`}`;
+      return `<button data-i="${i}" tabindex="-1" class="${r.t === nowAt ? 'now' : ''}" aria-label="${esc(label)}">${r.score == null ? '<i class="none">–</i>'
+        : `${i === top ? `<em style="bottom:${r.score * 10}%">${r.score.toFixed(1)}</em>` : ''}<i style="height:${r.score * 10}%"></i>`}</button>`;
+    }).join('')}</div></div><div class="axis" aria-hidden="true">${rows.map((r, i) => `<span class="${r.t === nowAt ? 'now' : ''}">${
+      i % 3 ? '' : `<b style="font-weight:inherit" class="${i % 6 ? 'few' : ''}">${esc(this._hourName(r.t, false))}</b>`}</span>`).join('')}</div>`;
+    const anyPast = rows.some((r) => r.past);
+    const anyNext = rows.some((r) => r.score != null && !r.past);
+    $('note').textContent = [
+      `Dashed line: ${good}, a good score.`,
+      rows.some((r) => r.t === nowAt) ? 'Upright line: now.' : '',
+      anyPast && anyNext ? 'Earlier hours use recorded weather, later hours the forecast.' : anyPast ? 'From recorded weather.' : 'From the forecast.',
+      rows.some((r) => r.weather?.rough) ? 'Cloud, rain amount and air pressure are estimated for some of these hours, because that forecast leaves them out.' : '',
+    ].filter(Boolean).join(' ');
+    this._mark();
+    if (focused != null) chart.querySelector(`[data-i="${focused}"]`)?.focus();
+  }
+
+  // Highlights the chosen hour and describes it. With none chosen, names the best three hours.
+  _mark() {
+    const read = this.shadowRoot.querySelector('#read');
+    const best = bestHours(this._rows);
+    const bestIndex = best ? this._rows.indexOf(best.from) + 1 : 0;
+    if (this._pick != null) this._pick = Math.min(this._pick, this._rows.length - 1);
+    this.shadowRoot.querySelectorAll('[data-i]').forEach((n) => {
+      n.setAttribute('aria-pressed', String(+n.dataset.i === this._pick));
+      n.tabIndex = +n.dataset.i === (this._pick ?? bestIndex) ? 0 : -1;
+    });
+    const r = this._rows[this._pick];
+    if (!r) {
+      read.innerHTML = best ? `Best hours: <b>${esc(this._hourName(best.from.t))} to ${esc(this._hourName(best.to.t))}, about ${best.mean.toFixed(1)} of 10</b>` : 'Every hour scores 0.';
+      return;
+    }
+    if (r.score == null) { read.innerHTML = `<b>${esc(this._hourName(r.t))}</b>: no weather for this hour.`; return; }
+    const { weather: w, sky, hour } = r;
+    const units = this._hass.config?.unit_system || {};
+    const temp = /F/.test(units.temperature || '') ? `${Math.round((w.temp * 9) / 5 + 32)} °F` : `${Math.round(w.temp)} °C`;
+    const windUnit = units.wind_speed || 'km/h';
+    const near = (h) => h != null && Math.abs(hour - h) <= 1;
+    const events = [['sunrise', 'sunrise'], ['sunset', 'sunset'], ['overhead', 'the moon overhead'], ['underfoot', 'the moon underfoot'], ['moonrise', 'moonrise'], ['moonset', 'moonset']]
+      .filter(([k]) => near(sky[k])).map(([, name]) => name);
+    const pressure = w.trend == null ? '' : w.trend < -2 ? ', air pressure falling fast' : w.trend > 2 ? ', air pressure rising fast' : ', air pressure steady';
+    read.innerHTML = `<b>${esc(this._hourName(r.t))}: ${r.score.toFixed(1)} of 10</b><br>${esc(`${temp}, wind ${Math.round(w.wind / toKmh(1, windUnit))} ${windUnit}, ${Math.round(w.cloud)}% cloud, ${
+      w.precip === 0 ? 'dry' : w.precip < 1 ? 'light rain or snow' : 'rain or snow'}${pressure}${events.length ? `. Near ${events.join(' and ')}` : ''}.`)}`;
+  }
+}
+
 if (!customElements.get('weather-hub-lazy')) customElements.define('weather-hub-lazy', WeatherHubLazy);
 if (!customElements.get('weather-hub-card')) customElements.define('weather-hub-card', WeatherHubCard);
+if (!customElements.get('weather-hub-fish-hourly')) customElements.define('weather-hub-fish-hourly', FishHourlyCard);
 
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'weather-hub-card')) {
   window.customCards.push(
     { type: 'weather-hub-card', name: 'Weather Hub', description: 'Current conditions, provider comparison, integration entities, webcams and coverage.' },
     { type: 'weather-hub-lazy', name: 'Weather Hub lazy wrapper', description: 'Loads and updates another card only while it is on screen.' },
+    { type: 'weather-hub-fish-hourly', name: 'Weather Hub fishing hours', description: 'Fishing score for every hour of a day, past or future.' },
   );
 }
 console.info(`%c WEATHER-HUB %c ${VERSION} `, 'background:#0b6bcb;color:#fff', 'background:#eee;color:#222');
@@ -984,4 +1484,5 @@ console.info(`%c WEATHER-HUB %c ${VERSION} `, 'background:#0b6bcb;color:#fff', '
 globalThis.__weatherHub = {
   scrubCoords, globToRegExp, matchEntities, readAlerts, readValue, toDays, forecastStates, pickForecastType, conditionText,
   entityName, tidy, shorten, formatState, withResources, withRelativeTime, readFishing, VERSION,
+  hourly: { skyEvents, hoursOfDay, addDays, scoreHour, readForecasts, readDay, bestHours },
 };

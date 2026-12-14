@@ -732,6 +732,17 @@ views:
             mode: fishing
             good: 6  # same level as your fishing alerts (above 5)
             grid_options: {columns: full}
+          - type: custom:weather-hub-fish-hourly
+            good: 6
+            fish: walleye  # shown first
+            forecast: [weather.home_2, weather.home_airport]  # Google for the first day, then the National Weather Service
+            past:
+              temperature: sensor.home_temperature_2
+              wind: sensor.home_wind_speed_2
+              cloud: sensor.home_cloud_coverage
+              pressure: sensor.home_atmospheric_pressure
+              precipitation: sensor.home_precipitation_intensity
+            grid_options: {columns: full}
       - type: grid
         cards:
           - {type: heading, heading: Weather for fishing, icon: mdi:weather-partly-cloudy}
