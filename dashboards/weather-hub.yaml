@@ -470,9 +470,19 @@ views:
           - type: custom:weather-hub-lazy
             grid_options: {columns: full}
             card:
-              <<: *weatheralerts
+              type: custom:weatheralerts-alert-card
               entity: sensor.weatheralerts_second_home_county
               title: Second home county
+              show_title: true
+              display_mode: rotating
+              content_mode: compact
+              headline_source: title
+              rotation_interval: 7
+              show_when_empty: true
+              empty_message: No active alerts
+              show_icon: true
+              show_alert_count: true
+              show_navigation: true
           - type: custom:weather-hub-lazy
             throttle: 30
             grid_options: {columns: full}
@@ -735,6 +745,7 @@ views:
           - type: custom:weather-hub-fish-hourly
             good: 6
             fish: walleye  # shown first
+            now: weather.home_2  # UV and wind at this moment
             forecast: [weather.home_2, weather.home_airport]  # Google for the first day, then the National Weather Service
             past:
               temperature: sensor.home_temperature_2
@@ -742,6 +753,8 @@ views:
               cloud: sensor.home_cloud_coverage
               pressure: sensor.home_atmospheric_pressure
               precipitation: sensor.home_precipitation_intensity
+              uv: sensor.home_uv_index_2
+              wind_direction: sensor.openweathermap_wind_bearing
             grid_options: {columns: full}
       - type: grid
         cards:

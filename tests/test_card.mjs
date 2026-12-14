@@ -235,3 +235,23 @@ test('a day joins recorded and forecast hours, and leaves unknown hours empty', 
   assert.equal(hourly.bestHours(rows.slice(0, 7)), null);
   assert.ok(hourly.readDay({ ...spot, fish: 'unicorn' }, '2026-07-01', new Map([[t[5], w]]), new Map()).every((r) => r.score == null));
 });
+
+test('UV and wind direction: read from forecasts, named, and never part of the score', () => {
+  const hass = { states: { 'weather.a': { attributes: {} } } };
+  const hour = { datetime: '2026-07-01T12:00:00+00:00', temperature: 15, wind_speed: 10 };
+  const read = (extra) => [...hourly.readForecasts(hass, ['weather.a'], { 'weather.a': { forecast: [{ ...hour, ...extra }] } })][0];
+  const [t, w] = read({ uv_index: 0, wind_bearing: 225 });
+  assert.deepEqual([w.uv, w.bearing, read({})[1].uv, read({})[1].bearing], [0, 225, null, null]);
+  const score = (x) => hourly.readDay({ tz: 'UTC', lat: 45, lon: -93, fish: 'walleye', body: 'lake' }, '2026-07-01', new Map(), new Map([[t, x]]))[12].score;
+  assert.equal(score(w), score({ ...w, uv: 11, bearing: 10 }));
+  assert.deepEqual([0, 2.4, 2.5, 5.5, 8, 11].map(hourly.uvLevel), ['low', 'low', 'moderate', 'high', 'very high', 'extreme']);
+  assert.deepEqual([0, 360, 337.4, 22.6, 225, 270, -90].map(hourly.compass), ['north', 'north', 'northwest', 'northeast', 'southwest', 'west', 'west']);
+  const daily = hourly.readDailyUv(['a', 'b'], { a: { forecast: [{ datetime: '2026-07-01T12:00:00Z', uv_index: 7 }, { datetime: '2026-07-02T12:00:00Z' }] },
+    b: { forecast: [{ datetime: '2026-07-01T12:00:00Z', uv_index: 1 }, { datetime: '2026-07-02T12:00:00Z', uv_index: 3 }] } }, 'America/Chicago');
+  assert.deepEqual([...daily], [['2026-07-01', 7], ['2026-07-02', 3]]);
+});
+
+test('a day of stuck sensors is recognized', () => {
+  const rows = (f) => Array.from({ length: 8 }, (_, i) => ({ past: true, weather: { temp: f(i), wind: 5, cloud: 50, pressure: 1010 } }));
+  assert.deepEqual([hourly.isStuck(rows(() => 9)), hourly.isStuck(rows((i) => i)), hourly.isStuck(rows(() => 9).slice(0, 3)), hourly.isStuck([])], [true, false, false, false]);
+});

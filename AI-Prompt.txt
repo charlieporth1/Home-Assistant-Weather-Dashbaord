@@ -26,6 +26,8 @@ can you make an hourly chart for the fish dashboard and the port, I want to be a
 
 also I want you to deploy these changes and the port to the server
 
+can you add uv indicaters to both fishing dashboards, and wind direction
+
 ## 
 # agy   --dangerously-skip-permissions
 claude --resume f4752d48-2501-4b31-bc1e-0ae32efdcbf7
