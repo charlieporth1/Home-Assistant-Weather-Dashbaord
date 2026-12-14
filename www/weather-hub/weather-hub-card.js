@@ -8,7 +8,7 @@
  *
  * No network requests of its own: everything comes from Home Assistant.
  */
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -306,6 +306,8 @@ const withRelativeTime = (hass) => {
 
 const hasData = (hass, id) => !!hass.states[id] && hass.states[id].state !== 'unavailable';
 
+const FIT_MS = 3000;
+
 class WeatherHubLazy extends HTMLElement {
   constructor() {
     super();
@@ -334,6 +336,7 @@ class WeatherHubLazy extends HTMLElement {
     if (typeof IntersectionObserver === 'function') {
       this._io = new IntersectionObserver((entries) => {
         this._onScreen = entries[entries.length - 1].isIntersecting;
+        if (!this._onScreen) this._shield();
         this._update();
       }, { rootMargin: '250px 0px' });
       this._io.observe(this);
@@ -444,9 +447,18 @@ class WeatherHubLazy extends HTMLElement {
       this._note = null;
       this._sent = null;
       this._push();
-      this.shadowRoot.innerHTML = `<style>:host{display:block}.slot{min-height:${Number(this._config.min_height) || 0}px}
-        .slot>*{display:block}</style><div class="slot"></div>`;
-      this.shadowRoot.querySelector('.slot').append(child);
+      this.shadowRoot.innerHTML = `<style>:host{display:block}.slot{position:relative;isolation:isolate;min-height:${Number(this._height || this._config.min_height) || 0}px}
+        .slot>*{display:block}
+        .shield{position:absolute;inset:0;z-index:1;width:100%;border:0;padding:0;background:none;cursor:pointer}
+        .shield span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 16px;border-radius:20px;white-space:nowrap;
+          font:500 14px/20px var(--ha-font-family-body,sans-serif);background:rgba(0,0,0,.72);color:#fff}
+        .shield:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}</style><div class="slot"></div>`;
+      const slot = this.shadowRoot.querySelector('.slot');
+      slot.append(child);
+      this._shield();
+      // The reserved height only stops the page jumping while the card loads. A card that turns out shorter gives it back.
+      clearTimeout(this._fitTimer);
+      this._fitTimer = setTimeout(() => { if (child.offsetHeight > 40) slot.style.minHeight = '0'; }, FIT_MS);
       if (this._config.css) this._addStyle(child);
     } catch (e) {
       if (this._mounting === token) {
@@ -456,6 +468,17 @@ class WeatherHubLazy extends HTMLElement {
     } finally {
       if (this._mounting === token) this._mounting = null;
     }
+  }
+
+  // On a touch screen a map would grab the finger that is scrolling the page, so it stays still until it is tapped.
+  _shield() {
+    const slot = this._config?.tap_to_use && onTouchScreen() && this.shadowRoot.querySelector('.slot');
+    if (!slot || slot.querySelector('.shield')) return;
+    const b = document.createElement('button');
+    b.className = 'shield';
+    b.innerHTML = `<span>${esc(this._config.tap_to_use === true ? 'Tap to use the map' : this._config.tap_to_use)}</span>`;
+    b.onclick = () => b.remove();
+    slot.append(b);
   }
 
   // Waits for the card's first draw, which clears anything already in its shadow root.
@@ -469,7 +492,7 @@ class WeatherHubLazy extends HTMLElement {
   }
 
   _unmount() {
-    for (const t of ['_pushTimer', '_dropTimer']) { clearTimeout(this[t]); this[t] = null; }
+    for (const t of ['_pushTimer', '_dropTimer', '_fitTimer']) { clearTimeout(this[t]); this[t] = null; }
     this._stopForecast?.();
     this._stopForecast = null;
     this._days = null;
@@ -544,7 +567,7 @@ const STYLE = `
 :host{display:block;container-type:inline-size}
 ha-card{padding:16px;color:var(--primary-text-color);box-sizing:border-box;height:100%}
 h2{font-size:16px;font-weight:500;margin:0 0 12px;display:flex;gap:8px;align-items:center}
-h2 .count{margin-left:auto;font-size:12px;font-weight:400;color:var(--secondary-text-color)}
+h2 .count{margin-left:auto;flex:none;white-space:nowrap;font-size:12px;font-weight:400;color:var(--secondary-text-color)}
 h3{font-size:13px;font-weight:500;margin:16px 0 4px;color:var(--secondary-text-color)}
 h3:first-of-type{margin-top:0}
 ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color);flex:none}
@@ -603,6 +626,34 @@ td button{text-align:right}
 .img{display:block;width:100%;min-width:0}
 .img img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:var(--secondary-background-color)}
 .img span{display:block;font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Phones: narrower columns, and targets big enough for a finger. */
+@container (max-width:560px){
+th,td{padding:8px 6px}
+thead th{min-width:56px}
+table.cov{table-layout:fixed}
+.cov td.n{white-space:normal}
+.cov thead th{min-width:0;width:27%}
+.cov thead th:first-child{width:34%}
+.cov thead th:nth-child(3):not(:last-child){width:19%}
+.cov td,.cov th{overflow-wrap:break-word;font-size:12px;padding-left:3px;padding-right:3px}
+.cov thead th{font-size:11px}
+.cov .st{white-space:normal}
+.imgs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fish thead th{min-width:0;padding:4px 0;font-size:11px}
+.fish td{padding:2px 1px}
+.fish tbody th{font-size:13px}
+.fish th:first-child{padding-right:6px}
+.fish .s{min-width:28px}
+}
+@container (max-width:340px){.fish tbody th{white-space:normal}}
+@media (pointer:coarse){
+.fish .s{line-height:36px}
+.best{min-height:40px}
+td button:not(.s){display:block;width:100%;min-height:36px}
+.compare td,.compare th{padding-top:2px;padding-bottom:2px}
+.alert{min-height:40px;align-items:center}
+.more{min-height:44px}
+}
 `;
 
 const MODES = ['hero', 'compare', 'entities', 'fishing', 'images', 'coverage'];
@@ -794,7 +845,7 @@ class WeatherHubCard extends HTMLElement {
         c ? `<td><button data-entity="${esc(c.id)}" data-key="${key}${i}">${esc(fmt(c))}</button></td>`
           : '<td class="muted" aria-label="Not reported">–</td>')).join('')}<td class="range">${esc(range)}</td></tr>`;
     }).join('');
-    return `${this._head(config.title, config.icon, `${config.sources.length} sources`)}<div class="scroll"><table>
+    return `${this._head(config.title, config.icon, `${config.sources.length} sources`)}<div class="scroll"><table class="compare">
       <thead><tr><th scope="col"><span class="muted">Metric</span></th>${config.sources.map((s) => `<th scope="col">${esc(s.name)}</th>`).join('')}<th scope="col">Range</th></tr></thead>
       <tbody>${rows || '<tr><td>No source is reporting.</td></tr>'}</tbody></table></div>`;
   }
@@ -1225,8 +1276,16 @@ svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .read b{font-weight:500}
 .note{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--secondary-text-color)}
 .message{display:flex;align-items:center;justify-content:center;text-align:center;height:232px;font-size:14px;color:var(--secondary-text-color)}
-@container (max-width:560px){.bar select{flex:1 1 40%;min-width:0}.bar .days{margin-left:0;width:100%}.bar input{flex:1;min-width:0}.few{display:none!important}}
+@container (max-width:560px){.bar select{flex:1 1 40%;min-width:0}.bar .days{margin-left:0;width:100%}.bar input{flex:1;min-width:0}.few{display:none!important}select,input{font-size:16px}}
+@container (max-width:320px){.bar input{font-size:12px;padding:0 4px}}
+/* 24 numbers or arrows do not fit side by side on a phone: show every other one. The UV colours stay. */
+@container (max-width:440px){.extra>span:nth-child(even){font-size:0}.extra>span:nth-child(even) svg{visibility:hidden}}
+@media (pointer:coarse){.bar button,select,input{height:44px}.bar button{min-width:44px}}
+.plot,.axis,.extra{touch-action:pan-y}
 `;
+
+const hourAt = (x, left, width, count) => Math.max(0, Math.min(count - 1, Math.floor(((x - left) / width) * count)));
+const onTouchScreen = () => typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
 
 const PAST_FIELDS = ['temperature', 'wind', 'cloud', 'pressure', 'precipitation', 'uv', 'wind_direction'];
 const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
@@ -1323,6 +1382,13 @@ class FishHourlyCard extends HTMLElement {
     chart.addEventListener('click', choose);
     chart.addEventListener('focusin', choose);
     chart.addEventListener('pointerover', (ev) => { if (ev.pointerType === 'mouse') choose(ev); });
+    // A bar is too thin for a finger, so sliding across the chart picks the hour under it. Up and down still scrolls the page.
+    chart.addEventListener('pointermove', (ev) => {
+      const cols = ev.pointerType !== 'mouse' && chart.querySelector('.cols')?.getBoundingClientRect();
+      if (!cols?.width) return;
+      const i = hourAt(ev.clientX, cols.left, cols.width, this._rows.length);
+      if (this._pick !== i) { this._pick = i; this._mark(); }
+    });
     chart.addEventListener('keydown', (ev) => {
       const move = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
       if (!move || this._pick == null) return;
@@ -1518,6 +1584,7 @@ class FishHourlyCard extends HTMLElement {
     const anyNext = rows.some((r) => r.score != null && !r.past);
     $('note').textContent = [
       isStuck(rows) ? 'The recorded weather did not change all day, so the sensors were probably stuck. Do not trust these scores.' : '',
+      onTouchScreen() ? 'Slide a finger across the chart to see each hour.' : '',
       `Dashed line: ${good}, a good score.`,
       rows.some((r) => r.t === nowAt) ? 'Upright line: now.' : '',
       anyPast && anyNext ? 'Earlier hours use recorded weather, later hours the forecast.' : anyPast ? 'From recorded weather.' : 'From the forecast.',
@@ -1575,5 +1642,5 @@ console.info(`%c WEATHER-HUB %c ${VERSION} `, 'background:#0b6bcb;color:#fff', '
 globalThis.__weatherHub = {
   scrubCoords, globToRegExp, matchEntities, readAlerts, readValue, toDays, forecastStates, pickForecastType, conditionText,
   entityName, tidy, shorten, formatState, withResources, withRelativeTime, readFishing, VERSION,
-  hourly: { skyEvents, hoursOfDay, addDays, scoreHour, readForecasts, readDay, bestHours, readDailyUv, uvLevel, compass, isStuck },
+  hourly: { skyEvents, hoursOfDay, addDays, scoreHour, readForecasts, readDay, bestHours, hourAt, readDailyUv, uvLevel, compass, isStuck },
 };

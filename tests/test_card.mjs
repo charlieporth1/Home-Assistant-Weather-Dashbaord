@@ -255,3 +255,10 @@ test('a day of stuck sensors is recognized', () => {
   const rows = (f) => Array.from({ length: 8 }, (_, i) => ({ past: true, weather: { temp: f(i), wind: 5, cloud: 50, pressure: 1010 } }));
   assert.deepEqual([hourly.isStuck(rows(() => 9)), hourly.isStuck(rows((i) => i)), hourly.isStuck(rows(() => 9).slice(0, 3)), hourly.isStuck([])], [true, false, false, false]);
 });
+
+test('a finger on the hourly chart picks the hour under it, and stays inside the day', () => {
+  const at = (x) => hourly.hourAt(x, 40, 240, 24);
+  assert.deepEqual([at(40), at(49), at(51), at(165), at(279)], [0, 0, 1, 12, 23]);
+  assert.deepEqual([at(-100), at(280), at(999)], [0, 23, 23]);
+  assert.equal(hourly.hourAt(279, 40, 240, 23), 22); // the day the clocks go forward
+});

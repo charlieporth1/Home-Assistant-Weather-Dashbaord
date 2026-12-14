@@ -30,6 +30,8 @@ can you add uv indicaters to both fishing dashboards, and wind direction
 
  can you add the addinal plugins in added
 
+can you make both these dashboards work on mobile
+
 ## 
 # agy   --dangerously-skip-permissions
 claude --resume f4752d48-2501-4b31-bc1e-0ae32efdcbf7

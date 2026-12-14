@@ -95,3 +95,16 @@ Changes made to this project with AI assistance (Claude Code).
 - Coverage and Plugins.md list the new integrations and cards.
 - **Testing:** card and installer tests pass. Rendered in a local Home Assistant at desktop and phone widths with a copy of the server's readings. Lightning was tested with simulated strikes only.
 - **Deployed** to the server on 2026-12-14 with one restart. The live page was not viewed while signed in.
+
+## 1.6.0 (2026-12-14): Works on phones
+
+**Request:** Make both dashboards work on mobile.
+
+- No view scrolls sideways any more. Forecasts, Weather cards and, on the smallest phones, Air & UV did.
+- Radar, space station and sky dome maps stay still until tapped, so they no longer trap a finger that is scrolling the page (new `tap_to_use` option).
+- **Fishing:** all 7 days fit on the screen. Sliding a finger across the hourly chart picks the hour.
+- Larger buttons for fingers: scores, readings, alerts, dates and the solar system controls.
+- Coverage fits without cutting off columns, webcams are two to a row, and the Overview radar is shorter on small screens.
+- The wrapper gives back reserved space once a card has loaded, which removes the gaps under short cards. This applies on desktop too.
+- **Testing:** card and installer tests pass. In a local Home Assistant, all 14 views were checked at 375 pixels, with checks at 320 and 430, sideways and desktop widths. Scrolling, sliding and tapping were tested with simulated touches in Chrome, not on a real phone.
+- **Deployed** to the server on 2026-12-14 with one restart for both dashboards. The live page was not viewed while signed in.

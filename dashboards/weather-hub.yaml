@@ -97,7 +97,7 @@ views:
               type: custom:weather-radar-card
               map_style: Auto
               zoom_level: 7
-              height: 620px
+              height: min(620px, 65vh)
               static_map: true
               frame_count: 10
               show_scale: true
@@ -131,6 +131,7 @@ views:
           - type: custom:weather-hub-lazy
             min_height: 340
             grid_options: {columns: full}
+            css: "@media (max-width: 600px) { .wind-unit { display: none } }"  # eight hours of wind do not fit a phone with "mph" on each
             card:
               type: custom:weather-chart-card
               entity: weather.home_airport
@@ -143,6 +144,7 @@ views:
           - type: custom:weather-hub-lazy
             min_height: 340
             grid_options: {columns: full}
+            css: "@media (max-width: 600px) { .wind-unit { display: none } }"  # eight hours of wind do not fit a phone with "mph" on each
             card:
               type: custom:weather-chart-card
               entity: weather.second_home_airport
@@ -191,7 +193,8 @@ views:
             grid_options: {columns: full}
           - type: custom:weather-hub-lazy
             grid_options: {columns: full}
-            card: {type: custom:simple-weather-card, entity: weather.second_home_airport, name: Second home (NWS), primary_info: [humidity, wind_speed], secondary_info: [wind_bearing]}
+            css: "@media (max-width: 600px) { .weather__info__title, .weather__info__state, .weather__info__row { white-space: normal; overflow: visible } }"
+            card: {type: custom:simple-weather-card, entity: weather.second_home_airport, name: Second home, primary_info: [humidity, wind_speed], secondary_info: [wind_bearing]}
 
   # ------------------------------------------------------------- Weather cards
   - title: Weather cards
@@ -253,6 +256,7 @@ views:
             min_height: 420
             grid_options: {columns: full}
             requires: [sensor.home_temperature_2]
+            css: "@media (max-width: 600px) { .fcasttooltiptext { display: none } }"  # mouse-only labels that made the page wider than a phone
             card:
               type: custom:bom-weather-card
               old_icon: "false"
@@ -321,6 +325,7 @@ views:
           - type: custom:weather-hub-lazy
             min_height: 420
             grid_options: {columns: full}
+            css: "@media (pointer: coarse) { .mode-toggle::after, .scroll-indicator::after { content: ''; position: absolute; inset: -7px } }"  # easier to hit
             card:
               type: custom:weather-station-card
               weather_entity: weather.home_2
@@ -403,6 +408,7 @@ views:
             throttle: 30
             min_height: 440
             grid_options: {columns: full}
+            tap_to_use: true
             card: {type: custom:weather-radar-card, map_style: Auto, zoom_level: 5, height: 440px, frame_count: 12, show_scale: true, show_range: true, show_recenter: true, show_playback: true, show_zoom: true, show_marker: true}
       - type: grid
         cards:
@@ -412,6 +418,7 @@ views:
             throttle: 30
             min_height: 440
             grid_options: {columns: full}
+            tap_to_use: true
             card: {type: custom:weather-radar-card, map_style: Auto, zoom_level: 8, height: 440px, frame_count: 12, show_scale: true, show_range: true, show_recenter: true, show_playback: true, show_zoom: true, show_marker: true}
       - type: grid
         column_span: 2
@@ -532,6 +539,7 @@ views:
           - type: custom:weather-hub-lazy
             grid_options: {columns: full}
             requires: [sensor.openuv_current_uv_index]
+            css: "@media (max-width: 600px) { .gauge { min-width: 0 } }"  # the dial is 260px wide by default
             card: {type: custom:uv-risk-card, entity: sensor.openuv_current_uv_index}
           - type: custom:weather-hub-card
             mode: entities
@@ -746,6 +754,7 @@ views:
             throttle: 60
             min_height: 350
             grid_options: {columns: full}
+            tap_to_use: Tap to look around
             card: {type: custom:dso-dome-card, title: Sky dome}
           - type: custom:weather-hub-lazy
             throttle: 60
@@ -819,6 +828,7 @@ views:
             throttle: 15
             min_height: 400
             grid_options: {columns: full}
+            tap_to_use: true
             card: {type: custom:iss-tracker-card, entity: sensor.astronomy_space_suite_iss_position}
           - {type: heading, heading: Planets now, icon: mdi:orbit}
           - type: custom:weather-hub-lazy
@@ -870,6 +880,7 @@ views:
         heavy: true
         throttle: 60
         min_height: 600
+        css: "@media (pointer: coarse) { .nav { gap: 8px } .btn-group button, .btn-group .zoom-level { min-width: 40px; min-height: 40px; font-size: 16px } .btn-group .zoom-level { display: inline-flex; align-items: center; justify-content: center } }"
         card: {type: custom:ha-planetary-solar-system-card}
 
   # ------------------------------------------------------------------ Fishing

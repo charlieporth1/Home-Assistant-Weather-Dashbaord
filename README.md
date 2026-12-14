@@ -93,6 +93,12 @@ Home Assistant sends every card an update whenever any entity changes, and this 
 - The hub card redraws only when an entity it shows has changed.
 - Content is spread over 14 views instead of one long page.
 
+## On a phone
+
+Every view fits a phone screen from 320 pixels wide without scrolling sideways. Wide tables scroll inside their own card, and the name column stays in place.
+
+Radar, space station and sky dome maps stay still until you tap them, so a swipe scrolls the page. They lock again once they are off the screen.
+
 ## Card Configuration
 
 ### `custom:weather-hub-lazy`
@@ -107,7 +113,8 @@ Wraps any other card.
 | `forecast_entity` | none | Gives the card one sensor per forecast day (see below) |
 | `throttle` | `5` | Seconds between updates |
 | `heavy` | `false` | Remove the card while it is out of sight |
-| `min_height` | `120` | Space to reserve, in pixels |
+| `min_height` | `120` | Space to reserve while the card loads, in pixels |
+| `tap_to_use` | `false` | On touch screens, keep a map still until it is tapped, so it does not stop the page from scrolling. Text replaces the default "Tap to use the map" |
 | `css` | none | Extra CSS added inside the card |
 
 The BOM and Platinum cards expect one sensor per forecast day. With `forecast_entity`, the wrapper supplies them as `sensor.whub_fc_<icon|summary|high|low|pop|pos>_<0-7>` from a real forecast. They exist only inside that card and are never written to Home Assistant.
@@ -142,6 +149,7 @@ Pick a place, a fish and a day. The arrows move one day, the date box jumps to a
 - **Future:** about 6 days. Google covers the first 24 hours; after that the National Weather Service forecast leaves out cloud, rain amount and air pressure, so those are estimated and the chart says so.
 - **UV and wind direction:** shown for this moment, under every hour, and for the hour you select. Arrows point the way the wind blows. Neither changes the score, because Fishing Assistant's formula does not use them.
 - Hourly UV is forecast for the first 24 hours only. After that the chart gives the day's highest UV instead.
+- **On a phone:** slide a finger across the chart to move through the hours; sliding up or down scrolls the page. UV numbers and wind arrows show for every other hour.
 - A day when the recorded weather never changed (October 4, 2026 here) gets a warning: its sensors were probably stuck.
 - Fishing Assistant publishes only daily averages. The chart repeats its formula for each hour, and the tests compare it with Fishing Assistant's own output. The weather comes from your own weather entities rather than Open-Meteo, so a day's hours may not average to exactly its daily score.
 - Past scores are recalculated from what the weather was. They are not the forecast shown at the time.
