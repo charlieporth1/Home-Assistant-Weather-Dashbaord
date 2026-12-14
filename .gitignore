@@ -1,0 +1,5 @@
+# Your own server's address, read by scripts/deploy.sh
+scripts/deploy.local
+nohup.out
+.DS_Store
+__pycache__/

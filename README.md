@@ -1,8 +1,27 @@
 # Weather Hub: one Home Assistant dashboard for every weather plugin
 
+![Weather Hub icon](images/icon.png)
+
+[![HACS: custom repository](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](#install-with-hacs)
+
 A dashboard that puts every weather integration, weather card and weather entity installed on this Home Assistant in one place: 14 views, 47 cards and 32 integrations.
 
 Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weather Hub** in the sidebar.
+
+## Install with HACS
+
+1. In Home Assistant open **HACS**, then **⋮ → Custom repositories**.
+2. Enter `https://github.com/charlieporth1/Home-Assistant-Weather-Dashbaord`, choose type **Dashboard** and select **Add**.
+3. Open **Weather Hub** in the HACS list, select **Download**, then reload the browser.
+
+This installs the cards, which you can then add to any dashboard:
+
+- `custom:weather-hub-card`, `custom:weather-hub-lazy`: see [Card Configuration](#card-configuration)
+- `custom:weather-hub-fish-hourly`: see [Fishing hour by hour](#fishing-hour-by-hour)
+
+HACS does not install the 14-view dashboard. [dashboards/weather-hub.yaml](dashboards/weather-hub.yaml) is the author's own setup, shown as an example: its entity names need changing to yours.
+
+Use either HACS or the deploy script below, not both, or the card is loaded twice.
 
 ## Features
 
@@ -19,8 +38,10 @@ Open it at `http://<home-assistant>:8123/weather-hub/overview`, or pick **Weathe
 
 ```text
 ha-weather-dashbaord/
+├── hacs.json                              # tells HACS which file to install
+├── images/                                # icon (SVG and PNG)
 ├── dashboards/weather-hub.yaml            # the dashboard (14 views)
-├── www/weather-hub/weather-hub-card.js    # hub card and lazy wrapper, no dependencies
+├── dist/weather-hub-card.js               # hub card and lazy wrapper, no dependencies
 ├── packages/skywatch.yaml                 # nearest plane (third-party, MIT)
 ├── packages/weather_hub.yaml              # lightning rings and sunset estimate
 ├── scripts/deploy.sh                      # run this: copies, installs, restarts if needed, checks
@@ -65,10 +86,10 @@ ha-weather-dashbaord/
 
 ### Lightning
 
-1. If a DNS filter such as Pi-hole blocks `blitzortung.ha.sed.pl`, allow it. On the server a Pi-hole rule blocks all `.pl` addresses; this one name is allowed since 2026-12-13.
+1. If a DNS filter such as Pi-hole blocks `blitzortung.ha.sed.pl`, allow it.
 2. Go to **Settings → Devices & services → Add integration → Blitzortung** and choose your home zone. You can add more places.
 
-Both are done on the server. The rings always measure from home: a strike near another place counts only if it is within 60 miles of home, and one seen from two places counts once. **Lightning by place** under the card lists every place.
+The rings always measure from home: a strike near another place counts only if it is within 60 miles of home, and one seen from two places counts once. **Lightning by place** under the card lists every place.
 
 If the server cannot be reached, the card says it is waiting for data. `binary_sensor.lightning_server_reachable` checks the address, because a blocked one would otherwise look like "no lightning".
 
@@ -180,18 +201,25 @@ past:                          # sensors with long-term statistics; the first th
 scripts/deploy.sh
 ```
 
-It connects to the server over Tailscale using your SSH key and needs passwordless `sudo` there. It is safe to run again, and Home Assistant restarts when `configuration.yaml`, a package or the hub card has changed. A change to the dashboard YAML alone needs no restart.
+It connects to your server with your SSH key and needs passwordless `sudo` there. Home Assistant must run in Docker. Set the variables below, or keep them in `scripts/deploy.local`, which git ignores:
+
+```bash
+: "${HA_HOST:=user@homeassistant.local}"
+: "${HA_CONFIG_DIR:=/path/to/ha-config}"
+```
+
+ It is safe to run again, and Home Assistant restarts when `configuration.yaml`, a package or the hub card has changed. A change to the dashboard YAML alone needs no restart.
 
 | Variable | Meaning |
 |---|---|
-| `HA_HOST` | SSH target |
+| `HA_HOST` | SSH target (required) |
 | `HA_CONTAINER` | Docker container name (default `home-assistant`) |
-| `HA_CONFIG_DIR` | Home Assistant config folder on the server |
+| `HA_CONFIG_DIR` | Home Assistant config folder on the server (required) |
 | `NO_RESTART=1` | Install, but leave the restart to you |
 
 What it changes on the server:
 
-- adds `www/weather-hub/weather-hub-card.js`, `weather-hub.yaml` and the two files in `packages/`
+- adds the card as `www/weather-hub/weather-hub-card.js`, plus `weather-hub.yaml` and the two files in `packages/`
 - turns on packages in `configuration.yaml` and keeps the fast-changing plane and lightning sensors out of the history database
 - downloads the Blitzortung integration v1.9.0 (checksum verified) if it is not installed; it does nothing until you add it
 - copies the Platinum card's icons into the BOM card's folder, which ships without them (existing files are kept)

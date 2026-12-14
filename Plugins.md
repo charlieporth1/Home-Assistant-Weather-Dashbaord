@@ -1,6 +1,6 @@
 # Supported Plugins
 
-Every weather, sky and flight plugin that Weather Hub is set up for, as installed on the server on 2026-12-14 (Home Assistant 2026.12.0). The **Coverage** view in the dashboard shows their live status.
+Every weather, sky and flight plugin that Weather Hub is set up for, as installed on the author's server on 2026-12-14 (Home Assistant 2026.12.0). The **Coverage** view in the dashboard shows their live status.
 
 | | Count |
 |---|---|

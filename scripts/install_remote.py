@@ -181,7 +181,7 @@ def main():
 
     target = os.path.join(config, "www/weather-hub")
     os.makedirs(target, exist_ok=True)
-    for src, dst in ((os.path.join(project, "www/weather-hub/weather-hub-card.js"), os.path.join(target, "weather-hub-card.js")),
+    for src, dst in ((os.path.join(project, "dist/weather-hub-card.js"), os.path.join(target, "weather-hub-card.js")),
                      (os.path.join(project, "dashboards/weather-hub.yaml"), os.path.join(config, "weather-hub.yaml"))):
         shutil.copyfile(src, dst)
         os.chmod(dst, 0o644)

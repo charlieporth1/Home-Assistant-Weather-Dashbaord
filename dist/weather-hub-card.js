@@ -8,7 +8,7 @@
  *
  * No network requests of its own: everything comes from Home Assistant.
  */
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -308,6 +308,9 @@ const hasData = (hass, id) => !!hass.states[id] && hass.states[id].state !== 'un
 
 const FIT_MS = 3000;
 
+// Starting point for the card picker.
+const firstWeather = (hass) => Object.keys(hass?.states || {}).find((id) => id.startsWith('weather.')) || 'weather.home';
+
 class WeatherHubLazy extends HTMLElement {
   constructor() {
     super();
@@ -315,6 +318,8 @@ class WeatherHubLazy extends HTMLElement {
     this._onVisibility = () => this._update();
     this._onScreen = false;
   }
+
+  static getStubConfig() { return { card: { type: 'markdown', content: 'Put any card here' } }; }
 
   setConfig(config) {
     if (!config?.card?.type) throw new Error('weather-hub-lazy: "card" with a "type" is required');
@@ -683,6 +688,11 @@ class WeatherHubCard extends HTMLElement {
     this._html = null;
     this.shadowRoot.addEventListener('click', (ev) => this._click(ev));
     this._onVisibility = () => { if (!document.hidden) this._schedule(); };
+  }
+
+  static getStubConfig(hass) {
+    const entity = firstWeather(hass);
+    return { mode: 'hero', locations: [{ name: 'Home', entity }] };
   }
 
   setConfig(config) {
@@ -1299,6 +1309,8 @@ class FishHourlyCard extends HTMLElement {
     this._daily = null;
     this._onVisibility = () => { if (!document.hidden) this._refresh(); };
   }
+
+  static getStubConfig(hass) { return { forecast: [firstWeather(hass)] }; }
 
   setConfig(config) {
     if (!config.forecast && !config.past) throw new Error('Set "forecast" (weather entities), "past" (weather sensors), or both');

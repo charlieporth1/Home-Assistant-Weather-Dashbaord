@@ -108,3 +108,15 @@ Changes made to this project with AI assistance (Claude Code).
 - The wrapper gives back reserved space once a card has loaded, which removes the gaps under short cards. This applies on desktop too.
 - **Testing:** card and installer tests pass. In a local Home Assistant, all 14 views were checked at 375 pixels, with checks at 320 and 430, sideways and desktop widths. Scrolling, sliding and tapping were tested with simulated touches in Chrome, not on a real phone.
 - **Deployed** to the server on 2026-12-14 with one restart for both dashboards. The live page was not viewed while signed in.
+
+## 1.7.0 (2026-12-14): Icon and HACS support
+
+**Request:** Give both plugins an icon, and publish both to HACS.
+
+- New icon in `images/` (SVG and PNG), shown in the README. HACS has no icon setting for dashboard cards, so its list keeps a standard one.
+- Installable with HACS as a custom repository: `hacs.json`, and the card moved from `www/` to `dist/`. Its address on a server set up with the deploy script is unchanged.
+- All three cards now start with a working setup when added from the card picker.
+- `scripts/deploy.sh` no longer contains a server address. It reads `HA_HOST` and `HA_CONFIG_DIR`, or `scripts/deploy.local`, which git ignores.
+- GitHub runs HACS validation and the tests on every push.
+- **Testing:** card and installer tests pass. The deploy script was run against a stand-in server folder, not the real server.
+- **Not deployed** to the server: nothing on the dashboard itself changed.

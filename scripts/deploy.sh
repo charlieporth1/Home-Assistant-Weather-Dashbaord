@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Install or update Weather Hub on the Home Assistant host. Safe to run again.
-#   HA_HOST, HA_CONTAINER, HA_CONFIG_DIR   override the target
+#   HA_HOST, HA_CONFIG_DIR, HA_CONTAINER   the target; can be kept in scripts/deploy.local (see README)
 #   NO_RESTART=1                           install, but leave restarting to you
 set -euo pipefail
 
-HOST="${HA_HOST:-user@homeassistant.local}"   # the server over Tailscale
-CONTAINER="${HA_CONTAINER:-home-assistant}"
-HA_CONFIG_DIR="${HA_CONFIG_DIR:-/path/to/ha-config}"
-CARD=www/weather-hub/weather-hub-card.js
-
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+if [ -f scripts/deploy.local ]; then . scripts/deploy.local; fi
+HOST="${HA_HOST:?set HA_HOST to the SSH target, such as user@homeassistant.local}"
+CONTAINER="${HA_CONTAINER:-home-assistant}"
+HA_CONFIG_DIR="${HA_CONFIG_DIR:?set HA_CONFIG_DIR to the Home Assistant config folder on that host}"
+CARD=dist/weather-hub-card.js
+
 # The content hash makes browsers fetch the card again whenever it changes.
 VERSION="$(sed -n "s/^const VERSION = '\(.*\)';/\1/p" "$CARD")-$(shasum -a 256 "$CARD" | cut -c1-8)"
 
@@ -17,7 +18,7 @@ SSH_OPTS=(-o ControlPath=none -o KexAlgorithms=curve25519-sha256 -o GSSAPIAuthen
           -o ConnectTimeout=40 -o ServerAliveInterval=15 -o LogLevel=ERROR)
 remote() { ssh "${SSH_OPTS[@]}" -T "$HOST" "$@"; }
 
-# Tailscale to this server drops now and then. ssh reports that as exit code 255, and only that is retried.
+# The connection can drop now and then. ssh reports that as exit code 255, and only that is retried.
 retry() {
   local n rc
   for n in 1 2 3 4 5; do

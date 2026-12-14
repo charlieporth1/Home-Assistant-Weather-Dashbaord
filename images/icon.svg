@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Weather Hub">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8df0"/><stop offset="1" stop-color="#0b4fa3"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+  <g stroke="#ffc531" stroke-width="26" stroke-linecap="round">
+    <path d="M196 62v30M91 106l21 21M48 211h30M301 106l-21 21"/>
+  </g>
+  <circle cx="196" cy="211" r="82" fill="#ffc531"/>
+  <path d="M184 392a76 76 0 0 1-6-152 108 108 0 0 1 206-14 84 84 0 0 1-8 166z" fill="#fff" stroke="#1561bd" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/>
+  <path d="M206 420l-14 34M282 420l-14 34M358 420l-14 34" stroke="#8fd3ff" stroke-width="24" stroke-linecap="round"/>
+</svg>
